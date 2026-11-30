@@ -246,8 +246,12 @@ def patch_row(request, row_id: str, payload: RowPatchIn):
     if not row:
         raise HttpError(404, "Строка не найдена")
 
+
     catalog = row.catalog
     column = catalog.columns.filter(code=payload.column_code).first()
+    if column.is_key:
+            raise HttpError(400, f"Поле '{column.code}' является ключевым и не редактируется")
+    
     if not column:
         raise HttpError(400, f"Колонка '{payload.column_code}' не найдена в справочнике")
 
@@ -256,6 +260,7 @@ def patch_row(request, row_id: str, payload: RowPatchIn):
     if validator is None:
         raise HttpError(400, f"Неизвестный тип данных: {column.data_type}")
 
+    
     if payload.value in (None, ""):
         if column.is_required:
             return RowPatchOut(

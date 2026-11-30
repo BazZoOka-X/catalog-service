@@ -142,3 +142,18 @@ def test_delete_row_soft(client_staff, row):
     row.refresh_from_db()
     assert row.deleted_at is not None
     assert row.status == CatalogRow.Status.TO_DELETE
+
+
+def test_patch_key_field_forbidden(client_staff, catalog, row):
+    key_col = catalog.columns.filter(is_key=True).first()
+    assert key_col, "в фикстуре catalog должна быть ключевая колонка"
+    old = row.data.get(key_col.code)
+
+    resp = client_staff.patch(
+        f"/api/rows/{row.id}/",
+        data={"column_code": key_col.code, "value": "HACKED"},
+        content_type="application/json",
+    )
+    assert resp.status_code == 400
+    row.refresh_from_db()
+    assert row.data.get(key_col.code) == old

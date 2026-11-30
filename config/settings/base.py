@@ -102,3 +102,22 @@ MEDIA_ROOT = BASE_DIR / "media"
 EXCEL_IMPORT_MAX_FILE_SIZE_MB = int(os.environ.get("EXCEL_IMPORT_MAX_FILE_SIZE_MB", "20"))
 EXCEL_IMPORT_MAX_ROWS = int(os.environ.get("EXCEL_IMPORT_MAX_ROWS", "50000"))
 EXCEL_IMPORT_SYNC_THRESHOLD = int(os.environ.get("EXCEL_IMPORT_SYNC_THRESHOLD", "1000"))
+
+LOGIN_URL = "/accounts/login/"
+LOGIN_REDIRECT_URL = "/catalogs/"
+LOGOUT_REDIRECT_URL = "/accounts/login/"
+
+
+# --- Email ---
+EMAIL_HOST = os.environ.get("EMAIL_HOST", default="")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", default=465))
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", default=True)
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", default=False)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", default="")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", default="noreply@localhost")
+
+# --- Bitrix ---
+BITRIX_WEBHOOK_URL = os.environ.get("BITRIX_WEBHOOK_URL", default="")
+
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
