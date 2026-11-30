@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ru">
+<div style="display:none">{% csrf_token %}</div>
+<head>
+  <meta charset="utf-8">
+  <title>Catalog Service</title>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+</head>
+<body>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

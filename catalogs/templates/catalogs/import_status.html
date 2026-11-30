@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Импорт — {{ job.catalog.name }}</h1>
+
+<div id="status"
+     {% if job.status == "pending" or job.status == "running" %}
+     hx-get="{% url 'catalog-import-status' job.id %}"
+     hx-trigger="every 2s"
+     hx-swap="outerHTML"
+     {% endif %}>
+  <p>Статус: <strong>{{ job.get_status_display }}</strong></p>
+  {% if job.status == "done" %}
+    <p>Всего строк: {{ job.total_rows }}</p>
+    <p>Создано: {{ job.created_count }}, обновлено: {{ job.updated_count }}, без изменений: {{ job.unchanged_count }}</p>
+    <p>Ошибок: {{ job.error_count }}</p>
+    {% if job.error_file %}
+      <p><a href="{{ job.error_file.url }}">Скачать Excel с ошибками</a></p>
+    {% endif %}
+    {% if job.warnings %}
+      <details><summary>Предупреждения ({{ job.warnings|length }})</summary>
+        <ul>{% for w in job.warnings %}<li>Строка {{ w.row }}: {{ w.message }}</li>{% endfor %}</ul>
+      </details>
+    {% endif %}
+  {% elif job.status == "failed" %}
+    <p style="color:red">Ошибка: {{ job.errors.0.errors.__all__ }}</p>
+  {% endif %}
+</div>
+{% endblock %}
