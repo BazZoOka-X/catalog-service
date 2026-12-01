@@ -13,7 +13,7 @@
 </div>
 <p class="text-muted"><code>{{ catalog.code }}</code> · всего строк: {{ page.paginator.count }}</p>
 {% if can_edit %}
-<p class="text-muted small mb-3"><span class="text-danger">*</span> — ключевые поля не редактируются. Чтобы изменить значение, кликните по ячейке; Enter — сохранить, Esc — отмена.</p>
+<p class="text-muted small mb-3">Чтобы изменить строку, нажмите «Изменить» или кликните по ячейке. <span class="text-danger">*</span> — ключевые поля не редактируются.</p>
 {% endif %}
 
 {% if can_edit %}
@@ -23,8 +23,16 @@
     {% for col in columns %}
       <div class="col-md-4">
         <label class="form-label small">{{ col.name }}{% if col.is_required %} <span class="text-danger">*</span>{% endif %}</label>
-        <input class="form-control form-control-sm" data-new-field="{{ col.code }}"
-               type="{% if col.data_type == 'int' or col.data_type == 'decimal' or col.data_type == 'lat' or col.data_type == 'lon' %}number{% elif col.data_type == 'date' %}date{% else %}text{% endif %}">
+        {% if col.data_type == "fk" %}
+          <select class="form-select form-select-sm" data-new-field="{{ col.code }}">
+            <option value=""></option>
+            {% for opt in col.fk_opts %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
+          </select>
+        {% else %}
+          <input class="form-control form-control-sm" data-new-field="{{ col.code }}"
+                 type="{% if col.data_type == 'int' or col.data_type == 'decimal' or col.data_type == 'lat' or col.data_type == 'lon' %}number{% elif col.data_type == 'date' %}date{% else %}text{% endif %}"
+                 {% if col.data_type == 'list' %}placeholder="значения через запятую"{% endif %}>
+        {% endif %}
       </div>
     {% endfor %}
   </div>
@@ -55,28 +63,39 @@
           <th>{{ col.name }}{% if col.is_key %} <span class="text-danger">*</span>{% endif %}</th>
         {% endfor %}
         <th>Обновлено</th>
-        {% if can_edit %}<th></th>{% endif %}
+        {% if can_edit %}<th class="text-end">Действия</th>{% endif %}
       </tr>
     </thead>
     <tbody>
       {% for row in rows %}
-      <tr data-row-id="{{ row.id }}" class="...">
+      <tr data-row-id="{{ row.id }}">
         <td class="text-muted">{{ forloop.counter0|add:page.start_index }}</td>
         <td><span class="badge" data-status-badge>{{ row.status }}</span></td>
-       {% for cell in row.values %}
-  <td>
-    {% if can_edit and not cell.is_key %}
-      <span class="cell-value" data-column="{{ cell.code }}">{{ cell.value|default_if_none:"" }}</span>
-      <input class="form-control form-control-sm d-none cell-input" data-column="{{ cell.code }}" value="{{ cell.value|default_if_none:'' }}">
-      <div class="text-danger small d-none cell-error"></div>
-    {% else %}
-      {{ cell.value|default_if_none:"" }}
-    {% endif %}
-  </td>
-{% endfor %}
+        {% for cell in row.values %}
+        <td data-column="{{ cell.code }}" data-type="{{ cell.data_type }}">
+          {% if can_edit and not cell.is_key %}
+            <span class="cell-value" data-column="{{ cell.code }}">{{ cell.display|default_if_none:"" }}</span>
+            {% if cell.data_type == "fk" %}
+              <select class="form-select form-select-sm d-none cell-input" data-column="{{ cell.code }}" data-type="fk">
+                <option value=""></option>
+                {% for opt in cell.options %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
+              </select>
+            {% else %}
+              <input class="form-control form-control-sm d-none cell-input" data-column="{{ cell.code }}" data-type="{{ cell.data_type }}"
+                     value="{{ cell.display|default_if_none:'' }}">
+            {% endif %}
+            <div class="text-danger small d-none cell-error"></div>
+          {% else %}
+            {{ cell.display|default_if_none:"" }}
+          {% endif %}
+        </td>
+        {% endfor %}
         <td class="text-muted small">{{ row.updated_at|date:"Y-m-d H:i" }}</td>
         {% if can_edit %}
-          <td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-primary btn-edit" onclick="editRow('{{ row.id }}')">Изменить</button>
+            <button class="btn btn-sm btn-primary btn-save d-none" onclick="saveRow('{{ row.id }}')">Сохранить</button>
+            <button class="btn btn-sm btn-outline-secondary btn-cancel d-none" onclick="cancelRow('{{ row.id }}')">Отмена</button>
             <button class="btn btn-sm btn-outline-danger" onclick="deleteRow('{{ row.id }}')">Удалить</button>
           </td>
         {% endif %}
@@ -111,7 +130,11 @@ function getCsrf() {
   return document.cookie.split('; ').find(r => r.startsWith('csrftoken=')).split('=')[1];
 }
 
-// Клик по значению → показать input
+function displayValue(v) {
+  return Array.isArray(v) ? v.join(', ') : (v ?? '');
+}
+
+// Клик по значению → показать поле
 document.querySelectorAll('.cell-value').forEach(el => {
   el.addEventListener('click', () => {
     const td = el.closest('td');
@@ -119,7 +142,7 @@ document.querySelectorAll('.cell-value').forEach(el => {
     el.classList.add('d-none');
     input.classList.remove('d-none');
     input.focus();
-    input.select();
+    if (input.select) input.select();
   });
 });
 
@@ -147,9 +170,9 @@ document.querySelectorAll('.cell-input').forEach(input => {
     }
     errBox.classList.add('d-none');
     const span = td.querySelector('.cell-value');
-    span.textContent = data.value ?? '';
+    span.textContent = displayValue(data.value);
     span.classList.remove('d-none');
-    input.value = data.value ?? '';
+    input.value = displayValue(data.value);
     td.closest('tr').querySelector('[data-status-badge]').textContent = data.status_display;
   };
 
@@ -164,6 +187,40 @@ document.querySelectorAll('.cell-input').forEach(input => {
   });
   input.addEventListener('blur', save);
 });
+
+function editRow(rowId) {
+  const tr = document.querySelector(`tr[data-row-id="${rowId}"]`);
+  tr.querySelectorAll('.cell-value').forEach(s => s.classList.add('d-none'));
+  tr.querySelectorAll('.cell-input').forEach(i => i.classList.remove('d-none'));
+  tr.querySelectorAll('.cell-error').forEach(e => e.classList.add('d-none'));
+  tr.querySelector('.btn-edit').classList.add('d-none');
+  tr.querySelector('.btn-save').classList.remove('d-none');
+  tr.querySelector('.btn-cancel').classList.remove('d-none');
+  const first = tr.querySelector('.cell-input');
+  if (first) first.focus();
+}
+
+function saveRow(rowId) {
+  const tr = document.querySelector(`tr[data-row-id="${rowId}"]`);
+  tr.querySelectorAll('.cell-input').forEach(i => i.blur());
+  tr.querySelector('.btn-edit').classList.remove('d-none');
+  tr.querySelector('.btn-save').classList.add('d-none');
+  tr.querySelector('.btn-cancel').classList.add('d-none');
+}
+
+function cancelRow(rowId) {
+  const tr = document.querySelector(`tr[data-row-id="${rowId}"]`);
+  tr.querySelectorAll('.cell-input').forEach(i => {
+    const span = i.closest('td').querySelector('.cell-value');
+    i.value = span.textContent;
+    i.classList.add('d-none');
+  });
+  tr.querySelectorAll('.cell-value').forEach(s => s.classList.remove('d-none'));
+  tr.querySelectorAll('.cell-error').forEach(e => e.classList.add('d-none'));
+  tr.querySelector('.btn-edit').classList.remove('d-none');
+  tr.querySelector('.btn-save').classList.add('d-none');
+  tr.querySelector('.btn-cancel').classList.add('d-none');
+}
 
 async function deleteRow(rowId) {
   if (!confirm('Пометить строку на удаление?')) return;

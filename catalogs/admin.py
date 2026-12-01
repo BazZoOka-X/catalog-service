@@ -5,6 +5,7 @@ from .models import Catalog, CatalogColumn, CatalogRow, CatalogRowComment, Audit
 
 class CatalogColumnInline(admin.TabularInline):
     model = CatalogColumn
+    fk_name = "catalog"
     extra = 0
 
 

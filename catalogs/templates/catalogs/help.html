@@ -44,14 +44,31 @@
       <tr><td><code>date</code></td><td>Дата (ГГГГ-ММ-ДД, ДД.ММ.ГГГГ или ДД/ММ/ГГГГ).</td></tr>
       <tr><td><code>bool</code></td><td>Булево: да/нет, true/false, 1/0.</td></tr>
       <tr><td><code>enum</code></td><td>Одно из значений списка (задаётся в поле «enum values»).</td></tr>
+      <tr><td><code>list</code></td><td>Список значений (через запятую или JSON-массив).</td></tr>
       <tr><td><code>regex</code></td><td>Строка по регулярному выражению (задаётся в «regex pattern»).</td></tr>
       <tr><td><code>lat</code> / <code>lon</code></td><td>Широта (−90…90) / долгота (−180…180).</td></tr>
       <tr><td><code>email</code></td><td>Адрес электронной почты.</td></tr>
       <tr><td><code>phone</code></td><td>Телефон в формате E.164 (+7…).</td></tr>
-      <tr><td><code>fk</code></td><td>Ссылка на бизнес-ключ записи другого справочника.</td></tr>
+      <tr><td><code>fk</code></td><td>Ссылка на запись другого справочника (выбор из его бизнес-ключей).</td></tr>
     </tbody>
   </table>
 </div>
+
+<h3 class="mb-3">Как заполнять сложные типы</h3>
+<div class="card mb-3"><div class="card-body">
+  <h6>«Справочник значений» (enum)</h6>
+  <p>В поле <code>enum_values</code> колонки задайте список вариантов в формате JSON. Например, для статуса заказа:</p>
+  <pre class="bg-dark text-light p-2 rounded small"><code>[{"code": "new", "label": "Новый"}, {"code": "done", "label": "Выполнен"}, {"code": "canceled", "label": "Отменён"}]</code></pre>
+  <p>При заполнении строки можно выбрать только один из этих <code>code</code>.</p>
+
+  <h6 class="mt-3">«Список» (list)</h6>
+  <p>Хранит несколько значений. При заполнении вводите значения через запятую (или JSON-массив). Например:</p>
+  <pre class="bg-dark text-light p-2 rounded small"><code>красный, зелёный, синий</code></pre>
+  <p>Сохранится как список <code>["красный", "зелёный", "синий"]</code>.</p>
+
+  <h6 class="mt-3">«Ссылка на другой справочник» (fk)</h6>
+  <p>В поле <code>fk_catalog</code> колонки укажите справочник, на который ссылается значение. При заполнении строки появится выпадающий список со значениями бизнес-ключа целевого справочника — выбрать можно только существующую запись.</p>
+</div></div>
 
 <h3 class="mb-3">Бизнес-ключ и статусы</h3>
 <div class="card mb-3"><div class="card-body">

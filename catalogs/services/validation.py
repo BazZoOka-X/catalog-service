@@ -1,6 +1,7 @@
 """Валидация данных строк справочника по схеме CatalogColumn."""
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -159,6 +160,29 @@ def _validate_fk(value: Any, column) -> Any:
     return value
 
 
+def _validate_list(value: Any, column) -> list:
+    """Список значений: принимает list/tuple или строку (JSON-массив или через запятую)."""
+    if isinstance(value, (list, tuple)):
+        items = list(value)
+    elif isinstance(value, str):
+        s = value.strip()
+        if not s:
+            return []
+        if s.startswith("["):
+            try:
+                parsed = json.loads(s)
+            except ValueError:
+                raise ValueError("ожидается список (JSON-массив или значения через запятую)")
+            if not isinstance(parsed, list):
+                raise ValueError("ожидается список (JSON-массив или значения через запятую)")
+            items = parsed
+        else:
+            items = [x.strip() for x in s.split(",") if x.strip()]
+    else:
+        raise ValueError("ожидается список (значения через запятую)")
+    return [str(x) for x in items]
+
+
 VALIDATORS = {
     "string": _validate_string,
     "int": _validate_int,
@@ -166,6 +190,7 @@ VALIDATORS = {
     "bool": _validate_bool,
     "date": _validate_date,
     "enum": _validate_enum,
+    "list": _validate_list,
     "regex": _validate_regex,
     "lat": _validate_lat,
     "lon": _validate_lon,

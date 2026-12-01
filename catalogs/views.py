@@ -8,7 +8,7 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from .models import Catalog, CatalogRow, ImportJob
+from .models import Catalog, CatalogColumn, CatalogRow, ImportJob
 from .services.excel_import import run_import_job
 from .tasks import import_excel_task
 
@@ -51,14 +51,40 @@ def catalog_detail(request, code: str):
     page = paginator.get_page(request.GET.get("page", 1))
 
     columns = list(catalog.columns.all().order_by("order"))
+
+    # Для колонок-ссылок (fk) — допустимые значения: бизнес-ключи целевого справочника.
+    fk_options = {}
+    for col in columns:
+        if col.data_type == CatalogColumn.DataType.FK and col.fk_catalog_id:
+            key_col = col.fk_catalog.columns.filter(is_key=True).order_by("order").first()
+            if key_col is not None:
+                values = col.fk_catalog.rows.filter(deleted_at__isnull=True).values_list("data", flat=True)
+                opts = {row.get(key_col.code) for row in values if row.get(key_col.code) not in (None, "")}
+                fk_options[col.code] = sorted(opts, key=str)
+
+    for col in columns:
+        col.fk_opts = fk_options.get(col.code, [])
+
+    def cell_display(value):
+        if isinstance(value, list):
+            return ", ".join(str(v) for v in value)
+        return value
+
     rows_prepared = [
         {
             "id": str(row.id),
             "status": row.status,
             "updated_at": row.updated_at,
             "values": [
-            {"code": col.code, "value": row.data.get(col.code), "is_key": col.is_key}
-            for col in columns
+                {
+                    "code": col.code,
+                    "value": row.data.get(col.code),
+                    "display": cell_display(row.data.get(col.code)),
+                    "is_key": col.is_key,
+                    "data_type": col.data_type,
+                    "options": fk_options.get(col.code, []),
+                }
+                for col in columns
             ],
         }
         for row in page
@@ -77,6 +103,7 @@ def catalog_detail(request, code: str):
         "status_choices": CatalogRow.Status.choices,
         "incomplete_count": incomplete_count,
         "can_edit": _can_edit(request.user, catalog),
+        "fk_options": fk_options,
     }
     return render(request, "catalogs/catalog_detail.html", context)
 

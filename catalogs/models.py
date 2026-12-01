@@ -91,6 +91,7 @@ class CatalogColumn(models.Model):
         DATE = "date", "Дата"
         BOOL = "bool", "Булево"
         ENUM = "enum", "Справочник значений"
+        LIST = "list", "Список"
         REGEX = "regex", "Regex"
         LAT = "lat", "Широта"
         LON = "lon", "Долгота"
@@ -130,7 +131,7 @@ class CatalogColumn(models.Model):
         help_text='Для типа «enum»: список вида [{"code": "active", "label": "Активен"}, ...].',
     )
     fk_catalog = models.ForeignKey(
-        "self", null=True, blank=True, on_delete=models.SET_NULL,
+        Catalog, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="fk_columns", verbose_name="Справочник для ссылки (FK)",
         help_text="Для типа «fk» — справочник, на чей бизнес-ключ ссылается значение.",
     )
