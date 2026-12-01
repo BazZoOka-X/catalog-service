@@ -8,6 +8,14 @@ class CatalogColumnInline(admin.StackedInline):
     fk_name = "catalog"
     extra = 0
     autocomplete_fields = ["fk_column"]
+    fields = [
+        ("code", "name"),
+        ("data_type", "is_key", "is_required", "order"),
+        ("regex_pattern", "enum_values", "fk_column"),
+    ]
+
+    class Media:
+        css = {"all": ("css/admin_extra.css",)}
 
 
 @admin.register(Catalog)
