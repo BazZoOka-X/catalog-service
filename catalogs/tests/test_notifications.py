@@ -10,6 +10,11 @@ from catalogs.tasks import check_stale_rows
 
 
 @pytest.fixture
+def catalog(db):
+    return Catalog.objects.create(code="contractors", name="Контрагенты", status=Catalog.Status.ACTIVE)
+
+
+@pytest.fixture
 def stale_catalog(catalog):
     catalog.status = Catalog.Status.ACTIVE
     catalog.notification_email = "resp@example.com"
@@ -53,7 +58,8 @@ def test_check_stale_rows_no_email_when_fresh(stale_catalog, stale_row):
 
 
 @patch("catalogs.services.notifications.requests.post")
-def test_check_stale_rows_bitrix(mock_post, stale_catalog, stale_row):
+def test_check_stale_rows_bitrix(mock_post, settings, stale_catalog, stale_row):
+    settings.BITRIX_WEBHOOK_URL = "https://example.bitrix24.ru/rest/1/tok"
     mock_post.return_value.ok = True
     mock_post.return_value.json.return_value = {"result": {"task": {"id": 1}}}
     mock_post.return_value.raise_for_status = lambda: None

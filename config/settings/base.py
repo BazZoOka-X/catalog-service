@@ -109,15 +109,20 @@ LOGOUT_REDIRECT_URL = "/accounts/login/"
 
 
 # --- Email ---
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
 EMAIL_HOST = os.environ.get("EMAIL_HOST", default="")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", default=465))
-EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", default=True)
-EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", default=False)
+EMAIL_USE_SSL = _env_bool("EMAIL_USE_SSL", True)
+EMAIL_USE_TLS = _env_bool("EMAIL_USE_TLS", False)
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", default="")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", default="noreply@localhost")
 
 # --- Bitrix ---
 BITRIX_WEBHOOK_URL = os.environ.get("BITRIX_WEBHOOK_URL", default="")
-
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

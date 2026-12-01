@@ -26,6 +26,7 @@ class Catalog(models.Model):
     # Настройки оповещений (3.20)
     notification_email = models.EmailField(blank=True)
     notification_bitrix_webhook = models.URLField(blank=True)
+    bitrix_responsible_id = models.BigIntegerField(null=True, blank=True)  # ID ответственного в Битрикс24
     stale_days = models.PositiveSmallIntegerField(default=2)  # «нет изменений N суток»
 
     # Настройки блокировки редактирования (3.15)

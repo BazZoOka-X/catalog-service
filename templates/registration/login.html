@@ -1,32 +1,32 @@
-<!doctype html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Catalog Service{% endblock %}</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
-</head>
-<body>
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
-    <div class="container-fluid">
-      <a class="navbar-brand" href="{% url 'catalog-list' %}">Catalog Service</a>
-      <div class="ms-auto">
-        {% if user.is_authenticated %}
-          <span class="text-light me-3">{{ user.username }}</span>
-          <a class="btn btn-outline-light btn-sm" href="{% url 'admin:logout' %}">Выйти</a>
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-4 col-lg-3">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title mb-3">Вход</h5>
+        {% if form.errors %}
+          <div class="alert alert-danger">Неверное имя пользователя или пароль.</div>
         {% endif %}
+        {% if next %}
+          <div class="alert alert-info">Пожалуйста, войдите, чтобы продолжить.</div>
+        {% endif %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next }}">
+          <div class="mb-3">
+            <label class="form-label" for="id_username">Имя пользователя</label>
+            <input type="text" name="username" id="id_username" class="form-control" autofocus autocapitalize="none" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="id_password">Пароль</label>
+            <input type="password" name="password" id="id_password" class="form-control" required>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Войти</button>
+        </form>
       </div>
     </div>
-  </nav>
-  <main class="container-fluid">
-    {% if messages %}
-      {% for message in messages %}
-        <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
-      {% endfor %}
-    {% endif %}
-    {% block content %}{% endblock %}
-  </main>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+  </div>
+</div>
+{% endblock %}

@@ -40,11 +40,14 @@ def send_stale_rows_bitrix(catalog, rows_count: int, oldest_dt) -> bool:
     if not catalog.bitrix_responsible_id:
         logger.info("catalog %s: bitrix_responsible_id пуст", catalog.code)
         return False
-    if not settings.BITRIX_WEBHOOK_URL:
-        logger.warning("BITRIX_WEBHOOK_URL не задан")
+
+    # webhook справочника имеет приоритет, иначе — глобальная настройка
+    webhook = catalog.notification_bitrix_webhook or settings.BITRIX_WEBHOOK_URL
+    if not webhook:
+        logger.warning("catalog %s: Bitrix webhook не задан", catalog.code)
         return False
 
-    url = settings.BITRIX_WEBHOOK_URL.rstrip("/") + "/tasks.task.add.json"
+    url = webhook.rstrip("/") + "/tasks.task.add.json"
     payload = {
         "fields": {
             "TITLE": f"Заполнить справочник «{catalog.name}»: {rows_count} строк",

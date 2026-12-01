@@ -249,11 +249,10 @@ def patch_row(request, row_id: str, payload: RowPatchIn):
 
     catalog = row.catalog
     column = catalog.columns.filter(code=payload.column_code).first()
-    if column.is_key:
-            raise HttpError(400, f"Поле '{column.code}' является ключевым и не редактируется")
-    
     if not column:
         raise HttpError(400, f"Колонка '{payload.column_code}' не найдена в справочнике")
+    if column.is_key:
+        raise HttpError(400, f"Поле '{column.code}' является ключевым и не редактируется")
 
     # Валидируем только изменяемое поле
     validator = VALIDATORS.get(column.data_type)
