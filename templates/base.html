@@ -117,6 +117,7 @@
         Catalog<span>Service</span>
       </a>
       <div class="ms-auto d-flex align-items-center">
+        <a class="btn btn-outline-light btn-sm me-2" href="{% url 'catalog-help' %}">Помощь</a>
         {% if user.is_authenticated %}
           <span class="nav-user me-3">{{ user.username }}</span>
           {% if user.is_staff %}

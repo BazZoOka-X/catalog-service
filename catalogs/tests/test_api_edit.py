@@ -157,3 +157,40 @@ def test_patch_key_field_forbidden(client_staff, catalog, row):
     assert resp.status_code == 400
     row.refresh_from_db()
     assert row.data.get(key_col.code) == old
+
+
+def test_editor_can_patch_own_catalog(db, catalog, row):
+    editor = User.objects.create_user(username="editor", password="pass")
+    catalog.editors.add(editor)
+    c = Client()
+    c.force_login(editor)
+
+    resp = c.patch(
+        f"/api/rows/{row.id}/",
+        data={"column_code": "name", "value": "Лютик", "comment": ""},
+        content_type="application/json",
+    )
+    assert resp.status_code == 200, resp.content
+    row.refresh_from_db()
+    assert row.data["name"] == "Лютик"
+
+
+def test_editor_cannot_patch_other_catalog(db, catalog, row):
+    editor = User.objects.create_user(username="editor2", password="pass")
+    catalog.editors.add(editor)
+
+    other = Catalog.objects.create(code="other", name="Другой", status=Catalog.Status.ACTIVE)
+    CatalogColumn.objects.create(catalog=other, code="code", name="Код", data_type="string", is_key=True, is_required=True)
+    other_row = CatalogRow.objects.create(
+        catalog=other, key_data={"code": "O1"}, key_hash="", data={"code": "O1"},
+        status=CatalogRow.Status.COMPLETE,
+    )
+
+    c = Client()
+    c.force_login(editor)
+    resp = c.patch(
+        f"/api/rows/{other_row.id}/",
+        data={"column_code": "code", "value": "HACK"},
+        content_type="application/json",
+    )
+    assert resp.status_code == 403

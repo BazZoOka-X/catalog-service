@@ -13,6 +13,7 @@ class CatalogAdmin(admin.ModelAdmin):
     list_display = ("code", "name", "status", "updated_at")
     list_filter = ("status",)
     search_fields = ("code", "name")
+    filter_horizontal = ["editors"]
     inlines = [CatalogColumnInline]
 
 

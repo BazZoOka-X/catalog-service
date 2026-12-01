@@ -224,9 +224,8 @@ class RowDeleteIn(Schema):
     comment: str = ""
 
 
-def _require_editor(request):
-    user = request.user
-    if not user.is_authenticated or not (user.is_staff or user.is_superuser):
+def _require_editor(request, catalog: Catalog):
+    if not catalog.can_user_edit(request.user):
         raise HttpError(403, "Требуются права редактора")
 
 
@@ -240,14 +239,12 @@ def _recalc_status(catalog: Catalog, data: dict) -> str:
 
 @api.patch("/rows/{row_id}/", response=RowPatchOut)
 def patch_row(request, row_id: str, payload: RowPatchIn):
-    _require_editor(request)
-
     row = CatalogRow.objects.select_related("catalog").filter(pk=row_id).first()
     if not row:
         raise HttpError(404, "Строка не найдена")
 
-
     catalog = row.catalog
+    _require_editor(request, catalog)
     column = catalog.columns.filter(code=payload.column_code).first()
     if not column:
         raise HttpError(400, f"Колонка '{payload.column_code}' не найдена в справочнике")
@@ -312,11 +309,11 @@ def patch_row(request, row_id: str, payload: RowPatchIn):
 
 @api.post("/catalogs/{code}/rows/", response=RowOutFull)
 def create_row(request, code: str, payload: RowCreateIn):
-    _require_editor(request)
-
     catalog = Catalog.objects.filter(code=code, status=Catalog.Status.ACTIVE).first()
     if not catalog:
         raise HttpError(404, "Справочник не найден")
+
+    _require_editor(request, catalog)
 
     result = validate_row(catalog, payload.data, strict_keys=True)
     if not result.valid:
@@ -349,11 +346,11 @@ def create_row(request, code: str, payload: RowCreateIn):
 
 @api.post("/rows/{row_id}/delete/")
 def delete_row(request, row_id: str, payload: RowDeleteIn):
-    _require_editor(request)
-
     row = CatalogRow.objects.select_related("catalog").filter(pk=row_id).first()
     if not row:
         raise HttpError(404, "Строка не найдена")
+
+    _require_editor(request, row.catalog)
 
     from django.utils import timezone
 

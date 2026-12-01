@@ -14,8 +14,7 @@ from .tasks import import_excel_task
 
 
 def _can_edit(user, catalog: Catalog) -> bool:
-    # MVP: админ и staff. Позже — редакторы справочника.
-    return user.is_authenticated and (user.is_staff or user.is_superuser)
+    return catalog.can_user_edit(user)
 
 
 # ---------- Список и страница справочника ----------
@@ -119,3 +118,8 @@ def import_excel(request, code: str):
 def import_status(request, job_id):
     job = get_object_or_404(ImportJob, pk=job_id)
     return render(request, "catalogs/import_status.html", {"job": job})
+
+
+def help_page(request):
+    """Страница с описанием сервиса и подсказками."""
+    return render(request, "catalogs/help.html")

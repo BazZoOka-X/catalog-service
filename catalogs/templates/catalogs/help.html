@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Помощь{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-3">
+  <h1 class="mb-0 me-3 vf-page-title">Помощь и описание</h1>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h5 class="card-title">Что это</h5>
+    <p class="mb-0"><strong>Catalog Service</strong> — сервис для ведения справочников (контрагенты, номенклатура, статусы и т.п.) вместо Excel-файлов. Данные хранятся в базе, редактируются в браузере, а загрузка и выгрузка идут через Excel и API.</p>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="card h-100"><div class="card-body">
+      <h5 class="card-title">Справочник</h5>
+      <p class="mb-0">Набор однотипных записей, например «Контрагенты» или «Номенклатура». Имеет код (для API), статус и список колонок — схему данных.</p>
+    </div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100"><div class="card-body">
+      <h5 class="card-title">Колонка</h5>
+      <p class="mb-0">Описание одного поля справочника: код (ключ в данных), название (заголовок в Excel), тип данных, обязательность и признак бизнес-ключа.</p>
+    </div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100"><div class="card-body">
+      <h5 class="card-title">Строка</h5>
+      <p class="mb-0">Одна запись справочника. Имеет составной бизнес-ключ, данные по колонкам и статус.</p>
+    </div></div>
+  </div>
+</div>
+
+<h3 class="mb-3">Типы данных колонок</h3>
+<div class="table-responsive mb-3">
+  <table class="table table-sm">
+    <thead><tr><th>Тип</th><th>Описание</th></tr></thead>
+    <tbody>
+      <tr><td><code>string</code></td><td>Строка (текст).</td></tr>
+      <tr><td><code>int</code></td><td>Целое число.</td></tr>
+      <tr><td><code>decimal</code></td><td>Дробное число (разделитель — запятая или точка).</td></tr>
+      <tr><td><code>date</code></td><td>Дата (ГГГГ-ММ-ДД, ДД.ММ.ГГГГ или ДД/ММ/ГГГГ).</td></tr>
+      <tr><td><code>bool</code></td><td>Булево: да/нет, true/false, 1/0.</td></tr>
+      <tr><td><code>enum</code></td><td>Одно из значений списка (задаётся в поле «enum values»).</td></tr>
+      <tr><td><code>regex</code></td><td>Строка по регулярному выражению (задаётся в «regex pattern»).</td></tr>
+      <tr><td><code>lat</code> / <code>lon</code></td><td>Широта (−90…90) / долгота (−180…180).</td></tr>
+      <tr><td><code>email</code></td><td>Адрес электронной почты.</td></tr>
+      <tr><td><code>phone</code></td><td>Телефон в формате E.164 (+7…).</td></tr>
+      <tr><td><code>fk</code></td><td>Ссылка на бизнес-ключ записи другого справочника.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 class="mb-3">Бизнес-ключ и статусы</h3>
+<div class="card mb-3"><div class="card-body">
+  <p><strong>Бизнес-ключ</strong> — колонки с галочкой «is key». По ним определяется уникальность строки (например, код контрагента). При импорте или upsert строка с тем же ключом обновляется, а не дублируется.</p>
+  <p class="mb-0"><strong>Статус строки</strong> вычисляется автоматически: если заполнены все обязательные колонки — «Заполнена», иначе — «Не заполнена». Удаление — мягкое (статус «На удаление»).</p>
+</div></div>
+
+<h3 class="mb-3">Импорт из Excel</h3>
+<div class="card mb-3"><div class="card-body">
+  <ul class="mb-0">
+    <li>Заголовки колонок в файле должны совпадать с <strong>названиями</strong> колонок справочника (регистр не важен).</li>
+    <li>Неизвестные колонки пропускаются с предупреждением.</li>
+    <li>Ошибочные строки не прерывают импорт — они попадают в «Excel с ошибками».</li>
+    <li>Малые файлы обрабатываются сразу, большие — в фоне (Celery).</li>
+  </ul>
+</div></div>
+
+<h3 class="mb-3">Права доступа</h3>
+<div class="card mb-3"><div class="card-body">
+  <ul class="mb-0">
+    <li><strong>Обычный пользователь</strong> — просмотр справочников.</li>
+    <li><strong>Редактор справочника</strong> — добавляет/изменяет/удаляет строки и импортирует Excel только в назначенные ему справочники.</li>
+    <li><strong>Администратор (staff)</strong> — редактирует все справочники и заводит новые через «Админку».</li>
+  </ul>
+</div></div>
+
+<h3 class="mb-3">API для обмена с DWH</h3>
+<div class="card"><div class="card-body">
+  <p>Для выгрузки/загрузки из внешних систем (Airflow/DWH) доступен API с токеном:</p>
+  <ul class="mb-0">
+    <li><code>GET /api/catalogs/{code}/rows/</code> — полный снимок строк справочника.</li>
+    <li><code>POST /api/catalogs/{code}/upsert/</code> — создание/обновление строк по бизнес-ключу.</li>
+  </ul>
+</div></div>
+{% endblock %}

@@ -18,20 +18,50 @@ class Catalog(models.Model):
         ARCHIVED = "archived", "Архив"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    code = models.SlugField(max_length=100, unique=True)  # для API/Airflow
-    name = models.CharField(max_length=255)
-    description = models.TextField(blank=True)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    code = models.SlugField(
+        max_length=100, unique=True, verbose_name="Код",
+        help_text="Уникальный код для API/Airflow (латиницей, без пробелов).",
+    )
+    name = models.CharField(max_length=255, verbose_name="Название")
+    description = models.TextField(blank=True, verbose_name="Описание")
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.DRAFT, verbose_name="Статус",
+    )
 
     # Настройки оповещений (3.20)
-    notification_email = models.EmailField(blank=True)
-    notification_bitrix_webhook = models.URLField(blank=True)
-    bitrix_responsible_id = models.BigIntegerField(null=True, blank=True)  # ID ответственного в Битрикс24
-    stale_days = models.PositiveSmallIntegerField(default=2)  # «нет изменений N суток»
+    notification_email = models.EmailField(
+        blank=True, verbose_name="Email для оповещений",
+        help_text="Куда отправлять письма о зависших незаполненных строках.",
+    )
+    notification_bitrix_webhook = models.URLField(
+        blank=True, verbose_name="Bitrix webhook",
+        help_text="Webhook справочника для создания задач в Битрикс24 (необязательно).",
+    )
+    bitrix_responsible_id = models.BigIntegerField(
+        null=True, blank=True, verbose_name="ID ответственного (Bitrix)",
+        help_text="ID пользователя в Битрикс24, которому назначается задача.",
+    )
+    stale_days = models.PositiveSmallIntegerField(
+        default=2, verbose_name="Дней без изменений",
+        help_text="Через сколько дней незаполненная строка считается «зависшей».",
+    )
+
+    # Редакторы справочника (могут править строки без staff-прав)
+    editors = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name="editable_catalogs",
+        verbose_name="Редакторы",
+        help_text="Пользователи, которым разрешено редактировать этот справочник.",
+    )
 
     # Настройки блокировки редактирования (3.15)
-    edit_block_start = models.TimeField(null=True, blank=True)  # 08:00
-    edit_block_end = models.TimeField(null=True, blank=True)    # 09:00
+    edit_block_start = models.TimeField(
+        null=True, blank=True, verbose_name="Блокировка с",
+        help_text="Начало окна, когда редактирование запрещено (например, 08:00).",
+    )
+    edit_block_end = models.TimeField(
+        null=True, blank=True, verbose_name="Блокировка до",
+        help_text="Конец окна блокировки редактирования (например, 09:00).",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -41,6 +71,14 @@ class Catalog(models.Model):
 
     def __str__(self):
         return self.name
+
+    def can_user_edit(self, user) -> bool:
+        """Может ли пользователь редактировать этот справочник."""
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_staff or user.is_superuser:
+            return True
+        return self.editors.filter(pk=user.pk).exists()
 
 
 class CatalogColumn(models.Model):
@@ -61,20 +99,41 @@ class CatalogColumn(models.Model):
         FK = "fk", "Ссылка на другой справочник"
 
     catalog = models.ForeignKey(Catalog, on_delete=models.CASCADE, related_name="columns")
-    code = models.SlugField(max_length=100)          # ключ в JSONB
-    name = models.CharField(max_length=255)
-    data_type = models.CharField(max_length=20, choices=DataType.choices)
-    is_required = models.BooleanField(default=False)
-    is_key = models.BooleanField(default=False)       # бизнес-ключ для upsert (3.13)
-    order = models.PositiveSmallIntegerField(default=0)
+    code = models.SlugField(
+        max_length=100, verbose_name="Код",
+        help_text="Ключ колонки в данных (латиницей, без пробелов).",
+    )
+    name = models.CharField(
+        max_length=255, verbose_name="Название",
+        help_text="Заголовок колонки в Excel — импорт сопоставляет по нему.",
+    )
+    data_type = models.CharField(
+        max_length=20, choices=DataType.choices, verbose_name="Тип данных",
+    )
+    is_required = models.BooleanField(
+        default=False, verbose_name="Обязательное",
+        help_text="Если включено — строка без этого значения считается «не заполненной».",
+    )
+    is_key = models.BooleanField(
+        default=False, verbose_name="Бизнес-ключ",
+        help_text="По этим колонкам определяется уникальность строки (для обновления при импорте).",
+    )
+    order = models.PositiveSmallIntegerField(default=0, verbose_name="Порядок")
 
     # Настройки для конкретных типов
-    regex_pattern = models.CharField(max_length=500, blank=True)
-    enum_values = models.JSONField(default=list, blank=True)  # для ENUM
+    regex_pattern = models.CharField(
+        max_length=500, blank=True, verbose_name="Regex-шаблон",
+        help_text="Регулярное выражение для типа «regex».",
+    )
+    enum_values = models.JSONField(
+        default=list, blank=True, verbose_name="Список значений (enum)",
+        help_text='Для типа «enum»: список вида [{"code": "active", "label": "Активен"}, ...].',
+    )
     fk_catalog = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL,
-        related_name="fk_columns",
-    )  # для FK на другой справочник
+        related_name="fk_columns", verbose_name="Справочник для ссылки (FK)",
+        help_text="Для типа «fk» — справочник, на чей бизнес-ключ ссылается значение.",
+    )
 
     class Meta:
         ordering = ["order"]
