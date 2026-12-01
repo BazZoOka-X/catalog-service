@@ -2,6 +2,7 @@ import uuid
 from django.conf import settings
 from django.contrib.postgres.fields import JSONField
 from django.db import models
+from django.utils import timezone
 import hashlib
 import json
 import uuid
@@ -78,7 +79,20 @@ class Catalog(models.Model):
             return False
         if user.is_staff or user.is_superuser:
             return True
+        if self.is_edit_blocked():
+            return False
         return self.editors.filter(pk=user.pk).exists()
+
+    def is_edit_blocked(self, dt=None) -> bool:
+        """Окно, в котором редактирование запрещено (для редакторов, не для админов)."""
+        if not (self.edit_block_start and self.edit_block_end):
+            return False
+        now = (dt or timezone.localtime()).time()
+        start, end = self.edit_block_start, self.edit_block_end
+        if start <= end:
+            return start <= now <= end
+        # окно переходит через полночь (например, 22:00–06:00)
+        return now >= start or now <= end
 
 
 class CatalogColumn(models.Model):

@@ -7,51 +7,66 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
-    # <-- убрал отсюда .:/app и media:/app/media
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-catalogs}"]
       interval: 5s
       retries: 10
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
-
-  beat:
-    build: .
-    command: celery -A config beat -l info
-    env_file: .env
-    volumes:
-      - .:/app
-    depends_on:
-      db: { condition: service_healthy }
-      redis: { condition: service_started }
+    restart: unless-stopped
 
   web:
     build: .
     image: catalog-service-web:latest
-    command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --reload
-    #                                                        ^^^^^^^^^ dev-only
+    command: sh -c "python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120"
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
     env_file: .env
     volumes:
-      - .:/app                 # <-- ДОБАВИТЬ сюда
       - media:/app/media
+      - staticfiles:/app/staticfiles
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }
-    ports:
-      - "8000:8000"
+    restart: unless-stopped
 
   worker:
     build: .
     command: celery -A config worker -l info
     env_file: .env
     volumes:
-      - .:/app
       - media:/app/media
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }
+    restart: unless-stopped
+
+  beat:
+    build: .
+    command: celery -A config beat -l info
+    env_file: .env
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - staticfiles:/staticfiles:ro
+      - media:/media:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - web
+    restart: unless-stopped
 
 volumes:
   pgdata:
   media:
+  staticfiles:

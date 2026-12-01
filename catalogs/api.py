@@ -226,6 +226,8 @@ class RowDeleteIn(Schema):
 
 def _require_editor(request, catalog: Catalog):
     if not catalog.can_user_edit(request.user):
+        if catalog.is_edit_blocked():
+            raise HttpError(403, "Редактирование временно заблокировано")
         raise HttpError(403, "Требуются права редактора")
 
 

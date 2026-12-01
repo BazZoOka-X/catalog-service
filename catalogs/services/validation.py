@@ -150,13 +150,20 @@ def _validate_phone(value: Any, column) -> str:
 
 
 def _validate_fk(value: Any, column) -> Any:
-    """Проверка ссылки на другой справочник по бизнес-ключу.
-
-    Возвращает значение как есть; проверка существования — отдельным запросом
-    (валидация одной строки не должна делать N запросов).
-    """
+    """Проверка ссылки: значение должно существовать в целевой колонке справочника."""
     if not isinstance(value, str):
         raise ValueError("ожидается бизнес-ключ целевой записи")
+    value = value.strip()
+    if not value:
+        raise ValueError("бизнес-ключ не заполнен")
+    target_col = column.fk_column
+    if target_col is not None:
+        exists = target_col.catalog.rows.filter(
+            deleted_at__isnull=True,
+            **{f"data__{target_col.code}": value},
+        ).exists()
+        if not exists:
+            raise ValueError(f"значение '{value}' не найдено в справочнике '{target_col.catalog.name}'")
     return value
 
 

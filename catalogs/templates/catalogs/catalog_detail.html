@@ -12,6 +12,9 @@
   <a class="btn btn-sm btn-outline-primary ms-2" href="{% url 'catalog-import' catalog.code %}">Импорт Excel</a>
 </div>
 <p class="text-muted"><code>{{ catalog.code }}</code> · всего строк: {{ page.paginator.count }}</p>
+{% if edit_blocked %}
+<div class="alert alert-warning">Редактирование временно заблокировано (с {{ catalog.edit_block_start|time:"H:i" }} до {{ catalog.edit_block_end|time:"H:i" }}).</div>
+{% endif %}
 {% if can_edit %}
 <p class="text-muted small mb-3">Чтобы изменить строку, нажмите «Изменить» или кликните по ячейке. <span class="text-danger">*</span> — ключевые поля не редактируются.</p>
 {% endif %}

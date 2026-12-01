@@ -102,6 +102,7 @@ def catalog_detail(request, code: str):
         "status_choices": CatalogRow.Status.choices,
         "incomplete_count": incomplete_count,
         "can_edit": _can_edit(request.user, catalog),
+        "edit_blocked": catalog.is_edit_blocked(),
         "fk_options": fk_options,
     }
     return render(request, "catalogs/catalog_detail.html", context)
