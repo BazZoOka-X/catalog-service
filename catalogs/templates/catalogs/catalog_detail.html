@@ -7,7 +7,7 @@
     <span class="badge bg-warning text-dark me-3">незаполненных: {{ incomplete_count }}</span>
   {% endif %}
   {% if can_edit %}
-    <button class="btn btn-sm btn-success ms-auto" onclick="document.getElementById('add-row-form').classList.toggle('d-none')">Добавить строку</button>
+    <button class="btn btn-sm btn-primary ms-auto" onclick="document.getElementById('add-row-form').classList.toggle('d-none')">Добавить строку</button>
   {% endif %}
   <a class="btn btn-sm btn-outline-primary ms-2" href="{% url 'catalog-import' catalog.code %}">Импорт Excel</a>
 </div>

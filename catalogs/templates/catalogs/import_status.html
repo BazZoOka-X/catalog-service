@@ -22,7 +22,7 @@
       </details>
     {% endif %}
   {% elif job.status == "failed" %}
-    <p style="color:red">Ошибка: {{ job.errors.0.errors.__all__ }}</p>
+    <p style="color:red">Ошибка: {{ job.error_summary }}</p>
   {% endif %}
 </div>
 {% endblock %}

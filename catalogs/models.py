@@ -181,5 +181,17 @@ class ImportJob(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
+    @property
+    def error_summary(self) -> str:
+        """Короткое сообщение об ошибке импорта для страницы статуса."""
+        if not self.errors:
+            return ""
+        first = self.errors[0]
+        if isinstance(first, dict):
+            details = first.get("errors")
+            if isinstance(details, dict) and details.get("__all__"):
+                return str(details["__all__"])
+        return str(first)
+
     class Meta:
         ordering = ["-created_at"]

@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Справочники{% endblock %}
 {% block content %}
-<h1 class="mb-4">Справочники</h1>
+<div class="d-flex align-items-center mb-3">
+  <h1 class="mb-0 me-3 vf-page-title">Справочники</h1>
+  {% if user.is_staff %}
+    <a class="btn btn-sm btn-primary ms-auto" href="{% url 'admin:catalogs_catalog_add' %}">Добавить справочник</a>
+  {% endif %}
+</div>
 
 {% if catalogs %}
 <table class="table table-hover align-middle">

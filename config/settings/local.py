@@ -24,6 +24,10 @@ DATABASES = {
     }
 }
 
+# Загружаемые файлы (Excel и файлы ошибок) — во временный каталог,
+# чтобы не писать в рабочую папку, недоступную серверу в песочнице.
+MEDIA_ROOT = str(Path(tempfile.gettempdir()) / "catalog_service_media")
+
 # Локально задачи Celery выполняем синхронно (без Redis-брокера).
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
