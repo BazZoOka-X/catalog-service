@@ -1,12 +1,13 @@
 from django.contrib import admin
 
-from .models import Catalog, CatalogColumn, CatalogRow, CatalogRowComment, AuditLog
+from .models import AuditLog, Catalog, CatalogColumn, CatalogRow, CatalogRowComment
 
 
-class CatalogColumnInline(admin.TabularInline):
+class CatalogColumnInline(admin.StackedInline):
     model = CatalogColumn
     fk_name = "catalog"
     extra = 0
+    autocomplete_fields = ["fk_column"]
 
 
 @admin.register(Catalog)
@@ -16,6 +17,14 @@ class CatalogAdmin(admin.ModelAdmin):
     search_fields = ("code", "name")
     filter_horizontal = ["editors"]
     inlines = [CatalogColumnInline]
+
+
+@admin.register(CatalogColumn)
+class CatalogColumnAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "catalog", "data_type", "is_key", "is_required", "order")
+    list_filter = ("data_type", "catalog")
+    search_fields = ("code", "name", "catalog__code", "catalog__name")
+    autocomplete_fields = ["fk_column"]
 
 
 @admin.register(CatalogRow)

@@ -55,12 +55,11 @@ def catalog_detail(request, code: str):
     # Для колонок-ссылок (fk) — допустимые значения: бизнес-ключи целевого справочника.
     fk_options = {}
     for col in columns:
-        if col.data_type == CatalogColumn.DataType.FK and col.fk_catalog_id:
-            key_col = col.fk_catalog.columns.filter(is_key=True).order_by("order").first()
-            if key_col is not None:
-                values = col.fk_catalog.rows.filter(deleted_at__isnull=True).values_list("data", flat=True)
-                opts = {row.get(key_col.code) for row in values if row.get(key_col.code) not in (None, "")}
-                fk_options[col.code] = sorted(opts, key=str)
+        if col.data_type == CatalogColumn.DataType.FK and col.fk_column_id:
+            target_col = col.fk_column
+            values = target_col.catalog.rows.filter(deleted_at__isnull=True).values_list("data", flat=True)
+            opts = {row.get(target_col.code) for row in values if row.get(target_col.code) not in (None, "")}
+            fk_options[col.code] = sorted(opts, key=str)
 
     for col in columns:
         col.fk_opts = fk_options.get(col.code, [])

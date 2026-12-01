@@ -130,10 +130,10 @@ class CatalogColumn(models.Model):
         default=list, blank=True, verbose_name="Список значений (enum)",
         help_text='Для типа «enum»: список вида [{"code": "active", "label": "Активен"}, ...].',
     )
-    fk_catalog = models.ForeignKey(
-        Catalog, null=True, blank=True, on_delete=models.SET_NULL,
-        related_name="fk_columns", verbose_name="Справочник для ссылки (FK)",
-        help_text="Для типа «fk» — справочник, на чей бизнес-ключ ссылается значение.",
+    fk_column = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="referenced_by", verbose_name="Колонка другого справочника",
+        help_text="Колонка целевого справочника, значения которой доступны для выбора (обычно бизнес-ключ).",
     )
 
     class Meta:
