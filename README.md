@@ -39,6 +39,25 @@ sudo certbot certonly --nginx -d ваш-домен.ru
 ./deploy.sh
 ```
 
+### Бэкапы
+
+```bash
+chmod +x backup.sh
+./backup.sh
+```
+
+Создаёт дампы БД (`backups/db_*.sql.gz`) и загруженных файлов (`backups/media_*.tar.gz`), оставляя последние 14 копий. Для ежедневного бэкапа добавьте в cron:
+
+```cron
+0 3 * * * cd /path/to/catalog-service && ./backup.sh >> backups/backup.log 2>&1
+```
+
+Восстановление БД:
+
+```bash
+gunzip -c backups/db_20261201_030000.sql.gz | docker compose exec -T db psql -U catalogs catalogs
+```
+
 ## Структура
 
 - `config/` — настройки Django (base/dev/prod/local), Celery.

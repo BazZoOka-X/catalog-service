@@ -6,7 +6,7 @@
   {% if incomplete_count %}
     <span class="badge bg-warning text-dark me-3">незаполненных: {{ incomplete_count }}</span>
   {% endif %}
-  {% if can_edit %}
+  {% if can_edit and not show_deleted %}
     <button class="btn btn-sm btn-primary ms-auto" onclick="document.getElementById('add-row-form').classList.toggle('d-none')">Добавить строку</button>
   {% endif %}
   <a class="btn btn-sm btn-outline-primary ms-2" href="{% url 'catalog-import' catalog.code %}">Импорт Excel</a>
@@ -15,11 +15,11 @@
 {% if edit_blocked %}
 <div class="alert alert-warning">Редактирование временно заблокировано (с {{ catalog.edit_block_start|time:"H:i" }} до {{ catalog.edit_block_end|time:"H:i" }}).</div>
 {% endif %}
-{% if can_edit %}
+{% if can_edit and not show_deleted %}
 <p class="text-muted small mb-3">Чтобы изменить строку, нажмите «Изменить» или кликните по ячейке. <span class="text-danger">*</span> — ключевые поля не редактируются.</p>
 {% endif %}
 
-{% if can_edit %}
+{% if can_edit and not show_deleted %}
 <div id="add-row-form" class="card card-body mb-3 d-none">
   <h6>Новая строка</h6>
   <div class="row g-2">
@@ -45,14 +45,29 @@
 </div>
 {% endif %}
 
-<form method="get" class="row g-2 mb-3">
+<form method="get" class="row g-2 mb-3 align-items-end">
   <div class="col-auto">
+    <label class="form-label small mb-1">Статус</label>
     <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
       <option value="">Все статусы</option>
       {% for value, label in status_choices %}
         <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
+  </div>
+  <div class="col-auto">
+    <label class="form-label small mb-1">Поиск</label>
+    <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="по любому полю…">
+  </div>
+  <div class="col-auto">
+    <div class="form-check mt-4">
+      <input class="form-check-input" type="checkbox" name="deleted" value="1" id="deleted"
+             {% if show_deleted %}checked{% endif %} onchange="this.form.submit()">
+      <label class="form-check-label small" for="deleted">Показать удалённые</label>
+    </div>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-sm btn-primary" type="submit">Найти</button>
   </div>
 </form>
 
@@ -76,7 +91,7 @@
         <td><span class="badge" data-status-badge>{{ row.status }}</span></td>
         {% for cell in row.values %}
         <td data-column="{{ cell.code }}" data-type="{{ cell.data_type }}">
-          {% if can_edit and not cell.is_key %}
+          {% if can_edit and not show_deleted and not cell.is_key %}
             <span class="cell-value" data-column="{{ cell.code }}">{{ cell.display|default_if_none:"" }}</span>
             {% if cell.data_type == "fk" %}
               <select class="form-select form-select-sm d-none cell-input" data-column="{{ cell.code }}" data-type="fk">
@@ -96,15 +111,22 @@
         <td class="text-muted small">{{ row.updated_at|date:"Y-m-d H:i" }}</td>
         {% if can_edit %}
           <td class="text-end text-nowrap">
-            <button class="btn btn-sm btn-outline-primary btn-edit" onclick="editRow('{{ row.id }}')">Изменить</button>
-            <button class="btn btn-sm btn-primary btn-save d-none" onclick="saveRow('{{ row.id }}')">Сохранить</button>
-            <button class="btn btn-sm btn-outline-secondary btn-cancel d-none" onclick="cancelRow('{{ row.id }}')">Отмена</button>
-            <button class="btn btn-sm btn-outline-danger" onclick="deleteRow('{{ row.id }}')">Удалить</button>
+            {% if show_deleted %}
+              <button class="btn btn-sm btn-outline-success" onclick="restoreRow('{{ row.id }}')">Восстановить</button>
+            {% else %}
+              <button class="btn btn-sm btn-outline-primary btn-edit" onclick="editRow('{{ row.id }}')">Изменить</button>
+              <button class="btn btn-sm btn-primary btn-save d-none" onclick="saveRow('{{ row.id }}')">Сохранить</button>
+              <button class="btn btn-sm btn-outline-secondary btn-cancel d-none" onclick="cancelRow('{{ row.id }}')">Отмена</button>
+              {% if row.comments_count %}
+                <button class="btn btn-sm btn-outline-secondary" onclick="showComments('{{ row.id }}')">💬 {{ row.comments_count }}</button>
+              {% endif %}
+              <button class="btn btn-sm btn-outline-danger" onclick="deleteRow('{{ row.id }}')">Удалить</button>
+            {% endif %}
           </td>
         {% endif %}
       </tr>
       {% empty %}
-      <tr><td colspan="{{ columns|length|add:3 }}" class="text-center text-muted py-4">Строк нет</td></tr>
+      <tr><td colspan="{% if can_edit %}{{ columns|length|add:4 }}{% else %}{{ columns|length|add:3 }}{% endif %}" class="text-center text-muted py-4">Строк нет</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -114,19 +136,33 @@
 <nav>
   <ul class="pagination pagination-sm">
     {% if page.has_previous %}
-      <li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}">←</a></li>
+      <li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}{% if query_string %}&{{ query_string }}{% endif %}">←</a></li>
     {% else %}
       <li class="page-item disabled"><span class="page-link">←</span></li>
     {% endif %}
     <li class="page-item disabled"><span class="page-link">{{ page.number }} / {{ page.paginator.num_pages }}</span></li>
     {% if page.has_next %}
-      <li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}">→</a></li>
+      <li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}{% if query_string %}&{{ query_string }}{% endif %}">→</a></li>
     {% else %}
       <li class="page-item disabled"><span class="page-link">→</span></li>
     {% endif %}
   </ul>
 </nav>
 {% endif %}
+
+<div class="modal fade" id="comments-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Комментарии</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="comments-body"></div>
+    </div>
+  </div>
+</div>
+
+{{ comments_by_row|json_script:"comments-data" }}
 
 <script>
 function getCsrf() {
@@ -135,6 +171,10 @@ function getCsrf() {
 
 function displayValue(v) {
   return Array.isArray(v) ? v.join(', ') : (v ?? '');
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
 // Клик по значению → показать поле
@@ -225,6 +265,23 @@ function cancelRow(rowId) {
   tr.querySelector('.btn-cancel').classList.add('d-none');
 }
 
+const COMMENTS = JSON.parse(document.getElementById('comments-data').textContent);
+function showComments(rowId) {
+  const list = COMMENTS[rowId] || [];
+  const body = document.getElementById('comments-body');
+  if (!list.length) {
+    body.innerHTML = '<p class="text-muted mb-0">Комментариев нет</p>';
+  } else {
+    body.innerHTML = list.map(c =>
+      '<div class="mb-2 border-bottom pb-2">' +
+      '<div class="small text-muted">' + esc(c.author) + ' · ' + esc(c.created_at) + '</div>' +
+      '<div>' + esc(c.comment) + '</div>' +
+      '</div>'
+    ).join('');
+  }
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('comments-modal')).show();
+}
+
 async function deleteRow(rowId) {
   if (!confirm('Пометить строку на удаление?')) return;
   const res = await fetch(`/api/rows/${rowId}/delete/`, {
@@ -236,6 +293,20 @@ async function deleteRow(rowId) {
     document.querySelector(`tr[data-row-id="${rowId}"]`).remove();
   } else {
     alert('Ошибка удаления');
+  }
+}
+
+async function restoreRow(rowId) {
+  if (!confirm('Восстановить строку?')) return;
+  const res = await fetch(`/api/rows/${rowId}/restore/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+    body: JSON.stringify({comment: ''}),
+  });
+  if (res.ok) {
+    location.reload();
+  } else {
+    alert('Ошибка восстановления');
   }
 }
 

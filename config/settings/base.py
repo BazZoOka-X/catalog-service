@@ -161,3 +161,9 @@ LOGGING = {
         },
     },
 }
+
+# --- django-ninja: rate limiting API ---
+NINJA_DEFAULT_THROTTLE_RATES = {
+    "auth": "120/min",   # DWH-эндпоинты (по Bearer-токену)
+    "user": "120/min",   # редакторы (по сессии)
+}

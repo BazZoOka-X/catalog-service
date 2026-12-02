@@ -41,16 +41,29 @@ def catalog_detail(request, code: str):
     catalog = get_object_or_404(Catalog, code=code, status=Catalog.Status.ACTIVE)
 
     status_filter = request.GET.get("status", "").strip()
-    qs = CatalogRow.objects.filter(catalog=catalog, deleted_at__isnull=True)
-    valid_statuses = {s.value for s in CatalogRow.Status}
-    if status_filter in valid_statuses:
-        qs = qs.filter(status=status_filter)
+    search = request.GET.get("q", "").strip()
+    show_deleted = request.GET.get("deleted", "") == "1"
+
+    columns = list(catalog.columns.all().order_by("order"))
+
+    if show_deleted:
+        qs = CatalogRow.objects.filter(catalog=catalog, deleted_at__isnull=False)
+    else:
+        qs = CatalogRow.objects.filter(catalog=catalog, deleted_at__isnull=True)
+        valid_statuses = {s.value for s in CatalogRow.Status}
+        if status_filter in valid_statuses:
+            qs = qs.filter(status=status_filter)
+
+    if search:
+        q = Q()
+        for col in columns:
+            q |= Q(**{f"data__{col.code}__icontains": search})
+        qs = qs.filter(q)
+
     qs = qs.order_by("-updated_at")
 
     paginator = Paginator(qs, 50)
     page = paginator.get_page(request.GET.get("page", 1))
-
-    columns = list(catalog.columns.all().order_by("order"))
 
     # Для колонок-ссылок (fk) — допустимые значения: бизнес-ключи целевого справочника.
     fk_options = {}
@@ -69,11 +82,24 @@ def catalog_detail(request, code: str):
             return ", ".join(str(v) for v in value)
         return value
 
-    rows_prepared = [
-        {
+    comments_by_row = {}
+    rows_prepared = []
+    for row in page:
+        comments = list(row.comments.select_related("author").order_by("-created_at"))
+        comments_by_row[str(row.id)] = [
+            {
+                "author": c.author.username,
+                "comment": c.comment,
+                "created_at": c.created_at.strftime("%Y-%m-%d %H:%M"),
+            }
+            for c in comments
+        ]
+        rows_prepared.append({
             "id": str(row.id),
             "status": row.status,
             "updated_at": row.updated_at,
+            "deleted_at": row.deleted_at,
+            "comments_count": len(comments),
             "values": [
                 {
                     "code": col.code,
@@ -85,13 +111,15 @@ def catalog_detail(request, code: str):
                 }
                 for col in columns
             ],
-        }
-        for row in page
-    ]
+        })
 
     incomplete_count = CatalogRow.objects.filter(
         catalog=catalog, deleted_at__isnull=True, status=CatalogRow.Status.INCOMPLETE,
     ).count()
+
+    params = request.GET.copy()
+    params.pop("page", None)
+    query_string = params.urlencode()
 
     context = {
         "catalog": catalog,
@@ -104,6 +132,10 @@ def catalog_detail(request, code: str):
         "can_edit": _can_edit(request.user, catalog),
         "edit_blocked": catalog.is_edit_blocked(),
         "fk_options": fk_options,
+        "search": search,
+        "show_deleted": show_deleted,
+        "comments_by_row": comments_by_row,
+        "query_string": query_string,
     }
     return render(request, "catalogs/catalog_detail.html", context)
 

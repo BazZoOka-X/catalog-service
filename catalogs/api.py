@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 from ninja import NinjaAPI, Schema
 from ninja.errors import HttpError
 from ninja.security import HttpBearer
+from ninja.throttling import AuthRateThrottle, UserRateThrottle
 
 from .models import AuditLog, Catalog, CatalogRow
 from .services.keys import build_key_data, compute_key_hash
@@ -82,12 +83,58 @@ def _get_catalog(code: str) -> Catalog:
 
 # ---------- Endpoints ----------
 
+def _timed(fn, timeout=2):
+    """Выполнить fn с таймаутом, чтобы health не зависал при недоступных зависимостях."""
+    import threading
+    result = {}
+
+    def run():
+        try:
+            result["value"] = fn()
+        except Exception as exc:
+            result["value"] = f"error: {exc.__class__.__name__}"
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(timeout)
+    return result.get("value", "timeout")
+
+
 @api.get("/health")
 def health(request):
-    return {"status": "ok"}
+    """Статус сервиса и его зависимостей: БД, Redis, Celery."""
+    from django.db import connection
+
+    def check_db():
+        with connection.cursor() as cur:
+            cur.execute("SELECT 1")
+            cur.fetchone()
+        return "ok"
+
+    def check_redis():
+        import redis as redis_lib
+        r = redis_lib.Redis.from_url(
+            settings.CELERY_BROKER_URL, socket_connect_timeout=2, socket_timeout=2,
+        )
+        r.ping()
+        return "ok"
+
+    def check_celery():
+        from config.celery import app as celery_app
+        pong = celery_app.control.ping(timeout=1)
+        return "ok" if pong else "no-workers"
+
+    checks = {
+        "database": _timed(check_db),
+        "redis": _timed(check_redis),
+        "celery": _timed(check_celery),
+    }
+
+    overall = "ok" if all(v == "ok" for v in checks.values()) else "degraded"
+    return {"status": overall, **checks}
 
 
-@api.get("/catalogs/{code}/rows/", response=SnapshotOut, auth=airflow_auth)
+@api.get("/catalogs/{code}/rows/", response=SnapshotOut, auth=airflow_auth, throttle=[AuthRateThrottle()])
 def get_rows(request, code: str, updated_since: datetime | None = None):
     """Full snapshot строк справочника для выгрузки в DWH."""
     catalog = _get_catalog(code)
@@ -109,7 +156,7 @@ def get_rows(request, code: str, updated_since: datetime | None = None):
     return SnapshotOut(catalog=catalog.code, count=len(rows), rows=rows)
 
 
-@api.post("/catalogs/{code}/upsert/", response=UpsertOut, auth=airflow_auth)
+@api.post("/catalogs/{code}/upsert/", response=UpsertOut, auth=airflow_auth, throttle=[AuthRateThrottle()])
 def upsert_rows(request, code: str, payload: UpsertIn):
     """Upsert строк из Airflow/DBT. Ключевые поля обязательны (strict_keys)."""
     catalog = _get_catalog(code)
@@ -239,7 +286,7 @@ def _recalc_status(catalog: Catalog, data: dict) -> str:
     return CatalogRow.Status.INCOMPLETE if missing else CatalogRow.Status.COMPLETE
 
 
-@api.patch("/rows/{row_id}/", response=RowPatchOut)
+@api.patch("/rows/{row_id}/", response=RowPatchOut, throttle=[UserRateThrottle()])
 def patch_row(request, row_id: str, payload: RowPatchIn):
     row = CatalogRow.objects.select_related("catalog").filter(pk=row_id).first()
     if not row:
@@ -309,7 +356,7 @@ def patch_row(request, row_id: str, payload: RowPatchIn):
     )
 
 
-@api.post("/catalogs/{code}/rows/", response=RowOutFull)
+@api.post("/catalogs/{code}/rows/", response=RowOutFull, throttle=[UserRateThrottle()])
 def create_row(request, code: str, payload: RowCreateIn):
     catalog = Catalog.objects.filter(code=code, status=Catalog.Status.ACTIVE).first()
     if not catalog:
@@ -346,7 +393,7 @@ def create_row(request, code: str, payload: RowCreateIn):
     )
 
 
-@api.post("/rows/{row_id}/delete/")
+@api.post("/rows/{row_id}/delete/", throttle=[UserRateThrottle()])
 def delete_row(request, row_id: str, payload: RowDeleteIn):
     row = CatalogRow.objects.select_related("catalog").filter(pk=row_id).first()
     if not row:
@@ -364,6 +411,27 @@ def delete_row(request, row_id: str, payload: RowDeleteIn):
             user=request.user, action=AuditLog.Action.DELETE,
             catalog=row.catalog, object_type="CatalogRow", object_id=str(row.id),
             changes={}, comment=payload.comment,
+        )
+
+    return {"status": "ok"}
+
+
+@api.post("/rows/{row_id}/restore/", throttle=[UserRateThrottle()])
+def restore_row(request, row_id: str, payload: RowDeleteIn):
+    row = CatalogRow.objects.select_related("catalog").filter(pk=row_id).first()
+    if not row:
+        raise HttpError(404, "Строка не найдена")
+
+    _require_editor(request, row.catalog)
+
+    with transaction.atomic():
+        row.deleted_at = None
+        row.status = _recalc_status(row.catalog, row.data)
+        row.save(update_fields=["deleted_at", "status", "updated_at"])
+        AuditLog.objects.create(
+            user=request.user, action=AuditLog.Action.UPDATE,
+            catalog=row.catalog, object_type="CatalogRow", object_id=str(row.id),
+            changes={"restored": True}, comment=payload.comment,
         )
 
     return {"status": "ok"}
