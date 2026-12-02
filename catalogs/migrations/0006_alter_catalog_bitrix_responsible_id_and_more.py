@@ -85,11 +85,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AlterField(
             model_name='catalogcolumn',
-            name='fk_catalog',
-            field=models.ForeignKey(blank=True, help_text='Для типа «fk» — справочник, на чей бизнес-ключ ссылается значение.', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='fk_columns', to='catalogs.catalog', verbose_name='Справочник для ссылки (FK)'),
-        ),
-        migrations.AlterField(
-            model_name='catalogcolumn',
             name='is_key',
             field=models.BooleanField(default=False, help_text='По этим колонкам определяется уникальность строки (для обновления при импорте).', verbose_name='Бизнес-ключ'),
         ),
