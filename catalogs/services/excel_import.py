@@ -33,19 +33,29 @@ def _normalize_header(value: Any) -> str:
 def _build_column_map(catalog: Catalog, headers: list[str]) -> tuple[dict[int, str], list[dict]]:
     """Сопоставляет индексы колонок Excel с code колонок справочника.
 
-    Возвращает (mapping, warnings). Сопоставление — по name (регистронезависимо).
+    Возвращает (mapping, warnings). Сопоставление — сначала по названию (name),
+    затем по коду (code), регистронезависимо.
     """
     warnings: list[dict] = []
-    by_name = {_normalize_header(c.name): c.code for c in catalog.columns.all()}
+    columns = list(catalog.columns.all())
+    by_name = {_normalize_header(c.name): c.code for c in columns}
+    by_code = {_normalize_header(c.code): c.code for c in columns}
     mapping: dict[int, str] = {}
 
     for idx, header in enumerate(headers):
         norm = _normalize_header(header)
         if not norm:
             continue
-        code = by_name.get(norm)
+        code = by_name.get(norm) or by_code.get(norm)
         if code is None:
-            warnings.append({"row": 1, "message": f"Колонка '{header}' не найдена в схеме справочника — пропущена"})
+            available = ", ".join(sorted({c.name for c in columns if c.name}))
+            warnings.append({
+                "row": 1,
+                "message": (
+                    f"Колонка '{header}' не найдена в схеме справочника — пропущена. "
+                    f"Доступные названия: {available}"
+                ),
+            })
             continue
         mapping[idx] = code
 
