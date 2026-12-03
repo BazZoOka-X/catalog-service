@@ -22,10 +22,11 @@
 {% if can_edit and not show_deleted %}
 <div id="add-row-form" class="card card-body mb-3 d-none">
   <h6>Новая строка</h6>
+  <p class="text-muted small mb-2">Поля со <span class="text-danger">*</span> обязательны (ключевые и обязательные).</p>
   <div class="row g-2">
     {% for col in columns %}
       <div class="col-md-4">
-        <label class="form-label small">{{ col.name }}{% if col.is_required %} <span class="text-danger">*</span>{% endif %}</label>
+        <label class="form-label small">{{ col.name }}{% if col.is_required or col.is_key %} <span class="text-danger">*</span>{% endif %}</label>
         {% if col.data_type == "fk" %}
           <select class="form-select form-select-sm" data-new-field="{{ col.code }}">
             <option value=""></option>
@@ -323,8 +324,9 @@ async function submitNewRow() {
   if (res.ok) {
     location.reload();
   } else {
-    const err = await res.json();
-    alert('Ошибка: ' + JSON.stringify(err));
+    const err = await res.json().catch(() => ({}));
+    const detail = typeof err.detail === 'string' ? err.detail : JSON.stringify(err);
+    alert('Ошибка: ' + detail);
   }
 }
 </script>
