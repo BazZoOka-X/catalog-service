@@ -1,12 +1,16 @@
 #catalogs\views.py
+import io
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
+from openpyxl import Workbook
 
 from .models import Catalog, CatalogColumn, CatalogRow, ImportJob
 from .services.excel_import import run_import_job
@@ -182,3 +186,36 @@ def import_status(request, job_id):
 def help_page(request):
     """Страница с описанием сервиса и подсказками."""
     return render(request, "catalogs/help.html")
+
+
+def _export_cell(value):
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value)
+    return value
+
+
+@login_required
+def export_excel(request, code: str):
+    """Выгружает строки справочника в Excel (заголовки — названия колонок)."""
+    catalog = get_object_or_404(Catalog, code=code, status=Catalog.Status.ACTIVE)
+    columns = list(catalog.columns.all().order_by("order"))
+    rows = CatalogRow.objects.filter(catalog=catalog, deleted_at__isnull=True).order_by("created_at")
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = catalog.code[:31] or "Справочник"
+    ws.append([col.name or col.code for col in columns])
+
+    for row in rows:
+        ws.append([_export_cell(row.data.get(col.code)) for col in columns])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+
+    response = HttpResponse(
+        buf.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{catalog.code}.xlsx"'
+    return response
