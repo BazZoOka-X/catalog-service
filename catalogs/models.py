@@ -144,6 +144,7 @@ class CatalogColumn(models.Model):
     enum_values = models.JSONField(
         default=list, blank=True, verbose_name="Список значений (enum)",
         help_text='Для типа «enum»: список вида [{"code": "active", "label": "Активен"}, ...].',
+        encoder=DjangoJSONEncoder,
     )
     fk_column = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL,
@@ -172,10 +173,10 @@ class CatalogRow(models.Model):
     catalog = models.ForeignKey(Catalog, on_delete=models.CASCADE, related_name="rows")
 
     # Составной бизнес-ключ
-    key_data = models.JSONField(default=dict)   # {"code": "001", "date": "2024-01-01"}
+    key_data = models.JSONField(default=dict, encoder=DjangoJSONEncoder)   # {"code": "001", "date": "2024-01-01"}
     key_hash = models.CharField(max_length=64, db_index=True)  # sha256 от key_data
 
-    data = models.JSONField(default=dict)
+    data = models.JSONField(default=dict, encoder=DjangoJSONEncoder)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -229,7 +230,7 @@ class AuditLog(models.Model):
     catalog = models.ForeignKey(Catalog, null=True, on_delete=models.SET_NULL)
     object_type = models.CharField(max_length=100)   # имя таблицы (3.9)
     object_id = models.CharField(max_length=100)
-    changes = models.JSONField(default=dict)          # before/after
+    changes = models.JSONField(default=dict, encoder=DjangoJSONEncoder)          # before/after
     comment = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
@@ -250,8 +251,8 @@ class ImportJob(models.Model):
     updated_count = models.PositiveIntegerField(default=0)
     unchanged_count = models.PositiveIntegerField(default=0)
     error_count = models.PositiveIntegerField(default=0)
-    warnings = models.JSONField(default=list)
-    errors = models.JSONField(default=list)
+    warnings = models.JSONField(default=list, encoder=DjangoJSONEncoder)
+    errors = models.JSONField(default=list, encoder=DjangoJSONEncoder)
     error_file = models.FileField(upload_to="imports/errors/%Y/%m/", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Any
 
@@ -20,6 +21,19 @@ from .models import AuditLog, Catalog, CatalogRow, CatalogRowComment
 from .services.validation import VALIDATORS, validate_row
 
 api = NinjaAPI(title="Catalog Service API", version="0.1.0")
+
+logger = logging.getLogger(__name__)
+
+
+@api.exception_handler(Exception)
+def on_unhandled_exception(request, exc):
+    """Возвращает JSON вместо HTML-500, чтобы фронт показал читаемую ошибку."""
+    logger.exception("Unhandled API error")
+    return api.create_response(
+        request,
+        {"detail": f"{exc.__class__.__name__}: {exc}"},
+        status=500,
+    )
 
 
 # ---------- Auth ----------

@@ -164,6 +164,21 @@
   </div>
 </div>
 
+<div class="modal fade" id="error-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title">Ошибка</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <pre id="error-text" class="mb-2" style="white-space: pre-wrap; word-break: break-word;"></pre>
+        <button class="btn btn-sm btn-outline-secondary" onclick="copyError()">Скопировать</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 {{ comments_by_row|json_script:"comments-data" }}
 
 <script>
@@ -177,6 +192,25 @@ function displayValue(v) {
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function showError(detail) {
+  document.getElementById('error-text').textContent = detail;
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('error-modal')).show();
+}
+
+async function copyError() {
+  const t = document.getElementById('error-text').textContent;
+  try {
+    await navigator.clipboard.writeText(t);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = t;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  }
 }
 
 // Клик по значению → показать поле
@@ -335,7 +369,7 @@ async function submitNewRow() {
         detail = text.slice(0, 300) || detail;
       }
     }
-    alert('Ошибка: ' + detail);
+    showError(detail);
   }
 }
 </script>
