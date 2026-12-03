@@ -1,6 +1,7 @@
 import uuid
 from django.conf import settings
 from django.contrib.postgres.fields import JSONField
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.utils import timezone
 import hashlib
@@ -194,7 +195,7 @@ class CatalogRow(models.Model):
 
     def compute_key_hash(self) -> str:
         # Стабильная сериализация: сортируем ключи, убираем пробелы
-        payload = json.dumps(self.key_data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        payload = json.dumps(self.key_data, sort_keys=True, ensure_ascii=False, separators=(",", ":"), cls=DjangoJSONEncoder)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @classmethod

@@ -325,8 +325,16 @@ async function submitNewRow() {
   if (res.ok) {
     location.reload();
   } else {
-    const err = await res.json().catch(() => ({}));
-    const detail = typeof err.detail === 'string' ? err.detail : JSON.stringify(err);
+    const text = await res.text().catch(() => '');
+    let detail = 'HTTP ' + res.status;
+    if (text) {
+      try {
+        const j = JSON.parse(text);
+        detail = (j && typeof j.detail === 'string') ? j.detail : text.slice(0, 300);
+      } catch (e) {
+        detail = text.slice(0, 300) || detail;
+      }
+    }
     alert('Ошибка: ' + detail);
   }
 }
