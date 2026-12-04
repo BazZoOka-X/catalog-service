@@ -88,7 +88,7 @@
     </thead>
     <tbody>
       {% for row in rows %}
-      <tr data-row-id="{{ row.id }}">
+      <tr data-row-id="{{ row.id }}" class="{% if row.status == 'incomplete' %}row-incomplete{% endif %}">
         <td class="text-muted">{{ forloop.counter0|add:page.start_index }}</td>
         <td><span class="badge" data-status-badge>{{ row.status }}</span></td>
         {% for cell in row.values %}

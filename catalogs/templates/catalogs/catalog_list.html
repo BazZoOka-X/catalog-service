@@ -27,7 +27,7 @@
       <td class="text-end">{{ c.total_rows }}</td>
       <td class="text-end">
         {% if c.incomplete_rows %}
-          <span class="badge bg-warning text-dark">{{ c.incomplete_rows }}</span>
+          <span class="badge {% if c.id in editor_ids %}badge-unfilled-editor{% else %}badge-unfilled{% endif %}">{{ c.incomplete_rows }}</span>
         {% else %}
           <span class="text-muted">0</span>
         {% endif %}
