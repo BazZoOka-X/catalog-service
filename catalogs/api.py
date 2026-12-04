@@ -194,7 +194,7 @@ def upsert_rows(request, code: str, payload: UpsertIn):
             continue
 
         # 2. Полная валидация с strict_keys=True
-        result = validate_row(catalog, item.data, strict_keys=True)
+        result = validate_row(catalog, item.data, strict_keys=True, allow_missing_required=True)
         if not result.valid:
             errors.append(UpsertError(
                 index=idx,

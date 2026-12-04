@@ -109,7 +109,7 @@ def import_rows(catalog: Catalog, rows: list[dict]) -> ImportResult:
             result.errors.append({"row": row_number, "data": data, "errors": key_errors})
             continue
 
-        validation = validate_row(catalog, data, strict_keys=True)
+        validation = validate_row(catalog, data, strict_keys=True, allow_missing_required=True)
         if not validation.valid:
             result.errors.append({"row": row_number, "data": data, "errors": validation.errors})
             continue

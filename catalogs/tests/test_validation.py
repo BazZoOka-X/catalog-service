@@ -119,6 +119,17 @@ def test_required():
     assert "x" in result.errors
 
 
+def test_allow_missing_required():
+    col = make_column("x", "string", is_required=True)
+    catalog = make_catalog([col])
+    # по умолчанию обязательное поле пустое — ошибка
+    assert not validate_row(catalog, {}).valid
+    # allow_missing_required=True — можно оставить пустым (строка будет «не заполнена»)
+    result = validate_row(catalog, {}, allow_missing_required=True)
+    assert result.valid
+    assert result.cleaned["x"] is None
+
+
 def test_strict_keys():
     key_col = make_column("code", "string", is_key=True)
     opt_col = make_column("name", "string")

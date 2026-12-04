@@ -207,21 +207,22 @@ VALIDATORS = {
 }
 
 
-def validate_row(catalog, data: dict, *, strict_keys: bool = False) -> ValidationResult:
+def validate_row(catalog, data: dict, *, strict_keys: bool = False, allow_missing_required: bool = False) -> ValidationResult:
     """Валидирует data по колонкам справочника.
 
-    strict_keys=True — режим Airflow: все колонки с is_key=True обязательны,
-    даже если is_required=False.
+    strict_keys=True — все колонки с is_key=True обязательны (для upsert).
+    allow_missing_required=True — обязательные (is_required) колонки можно оставить
+    пустыми: строка не отклоняется, а помечается «не заполнена».
     """
     errors: dict[str, str] = {}
     cleaned: dict[str, Any] = {}
 
     for column in catalog.columns.all():
         raw = data.get(column.code)
-        is_required = column.is_required or (strict_keys and column.is_key)
+        required = (column.is_required and not allow_missing_required) or (strict_keys and column.is_key)
 
         if _is_empty(raw):
-            if is_required:
+            if required:
                 errors[column.code] = "обязательное поле не заполнено"
             cleaned[column.code] = None
             continue
