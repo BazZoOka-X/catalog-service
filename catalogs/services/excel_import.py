@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import logging
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -106,6 +107,7 @@ def import_rows(catalog: Catalog, rows: list[dict], *, full_replace: bool = Fals
     result = ImportResult(total=len(rows))
     columns = list(catalog.columns.all())
     imported_keys: set[str] = set()
+    key_counts: Counter = Counter()
 
     for item in rows:
         row_number = item["row_number"]
@@ -124,6 +126,7 @@ def import_rows(catalog: Catalog, rows: list[dict], *, full_replace: bool = Fals
         key_data = build_key_data(catalog, validation.cleaned)
         key_hash = compute_key_hash(key_data)
         imported_keys.add(key_hash)
+        key_counts[key_hash] += 1
         status = _set_status(validation.cleaned, catalog)
 
         obj, was_created = CatalogRow.objects.get_or_create(
@@ -140,6 +143,18 @@ def import_rows(catalog: Catalog, rows: list[dict], *, full_replace: bool = Fals
             result.updated += 1
         else:
             result.unchanged += 1
+
+    # Предупреждаем о дублях бизнес-ключа в файле (они схлопываются в одну строку).
+    dup_keys = [k for k, c in key_counts.items() if c > 1]
+    if dup_keys:
+        collapsed = sum(key_counts[k] - 1 for k in dup_keys)
+        result.warnings.append({
+            "row": 1,
+            "message": (
+                f"В файле {len(dup_keys)} дублей бизнес-ключа: {collapsed} строк схлопнутся. "
+                "Проверьте уникальность значений ключевой колонки."
+            ),
+        })
 
     # Полная замена: удаляем то, чего нет в файле (только если импорт прошёл без ошибок
     # и в файле были строки — иначе можно случайно очистить справочник).
@@ -197,7 +212,7 @@ def run_import_job(job_id: str) -> None:
         job.unchanged_count = result.unchanged
         job.deleted_count = result.deleted
         job.error_count = len(result.errors)
-        job.warnings = warnings
+        job.warnings = warnings + result.warnings
         job.errors = [
             {"row": e["row"], "errors": e["errors"]}
             for e in result.errors
