@@ -18,5 +18,8 @@ docker compose run --rm web python manage.py migrate --noinput
 echo "==> Поднимаю остальные сервисы"
 docker compose up -d
 
+echo "==> Перезапускаю nginx (обновить IP контейнера web)"
+docker compose restart nginx
+
 echo "==> Статус"
 docker compose ps
