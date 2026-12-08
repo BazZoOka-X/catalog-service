@@ -11,7 +11,7 @@
   <p>Статус: <strong>{{ job.get_status_display }}</strong></p>
   {% if job.status == "done" %}
     <p>Всего строк: {{ job.total_rows }}</p>
-    <p>Создано: {{ job.created_count }}, обновлено: {{ job.updated_count }}, без изменений: {{ job.unchanged_count }}</p>
+    <p>Создано: {{ job.created_count }}, обновлено: {{ job.updated_count }}, без изменений: {{ job.unchanged_count }}{% if job.deleted_count %}, удалено: {{ job.deleted_count }}{% endif %}</p>
     <p>Ошибок: {{ job.error_count }}</p>
     {% if job.error_file %}
       <p><a href="{{ job.error_file.url }}">Скачать Excel с ошибками</a></p>

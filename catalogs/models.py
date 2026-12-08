@@ -245,11 +245,13 @@ class ImportJob(models.Model):
     catalog = models.ForeignKey(Catalog, on_delete=models.CASCADE, related_name="import_jobs")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     file = models.FileField(upload_to="imports/%Y/%m/")
+    full_replace = models.BooleanField(default=False)  # заменить справочник полностью
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     total_rows = models.PositiveIntegerField(default=0)
     created_count = models.PositiveIntegerField(default=0)
     updated_count = models.PositiveIntegerField(default=0)
     unchanged_count = models.PositiveIntegerField(default=0)
+    deleted_count = models.PositiveIntegerField(default=0)
     error_count = models.PositiveIntegerField(default=0)
     warnings = models.JSONField(default=list, encoder=DjangoJSONEncoder)
     errors = models.JSONField(default=list, encoder=DjangoJSONEncoder)

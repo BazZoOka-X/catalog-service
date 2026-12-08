@@ -6,6 +6,10 @@
   <p><input type="file" name="file" accept=".xlsx" required></p>
   <p><small>Максимум {{ settings.EXCEL_IMPORT_MAX_FILE_SIZE_MB }} МБ.
      Заголовки колонок должны совпадать с названиями колонок справочника.</small></p>
+  <div class="form-check mb-2">
+    <input class="form-check-input" type="checkbox" name="full_replace" value="1" id="full_replace">
+    <label class="form-check-label" for="full_replace">Полная замена — удалить строки, которых нет в файле</label>
+  </div>
   <button type="submit">Загрузить</button>
 </form>
 {% endblock %}

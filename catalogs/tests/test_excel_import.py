@@ -66,3 +66,17 @@ def test_build_error_file(catalog):
     errors = [{"row": 3, "data": {"code": "", "name": "X"}, "errors": {"code": "обязательное поле"}}]
     content = build_error_file(catalog, errors)
     assert content[:2] == b"PK"  # xlsx = zipы
+
+
+def test_import_full_replace_deletes_missing(catalog):
+    CatalogRow.objects.create(
+        catalog=catalog, key_data={"code": "OLD"}, key_hash="",
+        data={"code": "OLD", "name": "Старая"}, status=CatalogRow.Status.COMPLETE,
+    )
+    rows = [{"row_number": 2, "data": {"code": "C1", "name": "Ромашка"}}]
+    result = import_rows(catalog, rows, full_replace=True)
+    assert result.created == 1
+    assert result.deleted == 1
+    active = CatalogRow.objects.filter(catalog=catalog, deleted_at__isnull=True)
+    assert active.count() == 1
+    assert active.first().data["code"] == "C1"

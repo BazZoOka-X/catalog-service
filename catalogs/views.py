@@ -181,7 +181,10 @@ def import_excel(request, code: str):
             messages.error(request, f"Файл больше {settings.EXCEL_IMPORT_MAX_FILE_SIZE_MB} МБ")
             return redirect("catalog-import", code=code)
 
-        job = ImportJob.objects.create(catalog=catalog, user=request.user, file=file)
+        full_replace = request.POST.get("full_replace") == "1"
+        job = ImportJob.objects.create(
+            catalog=catalog, user=request.user, file=file, full_replace=full_replace,
+        )
 
         # Синхронно для маленьких, асинхронно для больших
         if file.size <= settings.EXCEL_IMPORT_SYNC_THRESHOLD * 1024:

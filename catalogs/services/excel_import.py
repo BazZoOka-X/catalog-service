@@ -22,6 +22,7 @@ class ImportResult:
     created: int = 0
     updated: int = 0
     unchanged: int = 0
+    deleted: int = 0
     errors: list[dict] = field(default_factory=list)   # [{"row": 5, "data": {...}, "errors": {...}}]
     warnings: list[dict] = field(default_factory=list) # [{"row": 1, "message": "..."}]
 
@@ -95,10 +96,16 @@ def _set_status(cleaned: dict, catalog: Catalog) -> str:
     return CatalogRow.Status.INCOMPLETE if missing else CatalogRow.Status.COMPLETE
 
 
-def import_rows(catalog: Catalog, rows: list[dict]) -> ImportResult:
-    """Валидирует и upsert'ит строки. Ошибки собираются, не прерывая импорт."""
+def import_rows(catalog: Catalog, rows: list[dict], *, full_replace: bool = False) -> ImportResult:
+    """Валидирует и upsert'ит строки. Ошибки собираются, не прерывая импорт.
+
+    full_replace=True — после импорта мягко удаляются строки, которых нет в файле.
+    """
+    from django.utils import timezone
+
     result = ImportResult(total=len(rows))
     columns = list(catalog.columns.all())
+    imported_keys: set[str] = set()
 
     for item in rows:
         row_number = item["row_number"]
@@ -116,6 +123,7 @@ def import_rows(catalog: Catalog, rows: list[dict]) -> ImportResult:
 
         key_data = build_key_data(catalog, validation.cleaned)
         key_hash = compute_key_hash(key_data)
+        imported_keys.add(key_hash)
         status = _set_status(validation.cleaned, catalog)
 
         obj, was_created = CatalogRow.objects.get_or_create(
@@ -132,6 +140,13 @@ def import_rows(catalog: Catalog, rows: list[dict]) -> ImportResult:
             result.updated += 1
         else:
             result.unchanged += 1
+
+    # Полная замена: удаляем то, чего нет в файле (только если импорт прошёл без ошибок
+    # и в файле были строки — иначе можно случайно очистить справочник).
+    if full_replace and imported_keys and not result.errors:
+        to_delete = catalog.rows.filter(deleted_at__isnull=True).exclude(key_hash__in=imported_keys)
+        result.deleted = to_delete.count()
+        to_delete.update(deleted_at=timezone.now(), status=CatalogRow.Status.TO_DELETE)
 
     return result
 
@@ -174,12 +189,13 @@ def run_import_job(job_id: str) -> None:
         if len(rows) > 50000:  # safety, дублирует проверку на вьюхе
             raise ValueError(f"Слишком много строк: {len(rows)}")
 
-        result = import_rows(job.catalog, rows)
+        result = import_rows(job.catalog, rows, full_replace=job.full_replace)
 
         job.total_rows = result.total
         job.created_count = result.created
         job.updated_count = result.updated
         job.unchanged_count = result.unchanged
+        job.deleted_count = result.deleted
         job.error_count = len(result.errors)
         job.warnings = warnings
         job.errors = [
