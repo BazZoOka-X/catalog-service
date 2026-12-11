@@ -34,10 +34,14 @@
             {% for opt in col.fk_opts %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
           </select>
         {% elif col.data_type == "list" %}
-          <select class="form-select form-select-sm" data-new-field="{{ col.code }}" multiple size="4">
-            {% for opt in col.list_opts %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
-          </select>
-          <div class="form-text small">Несколько значений — выбрать с Ctrl/Cmd</div>
+          {% if col.list_opts %}
+            <select class="form-select form-select-sm" data-new-field="{{ col.code }}" multiple size="4">
+              {% for opt in col.list_opts %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
+            </select>
+            <div class="form-text small">Несколько значений — выбрать с Ctrl/Cmd</div>
+          {% else %}
+            <input class="form-control form-control-sm" data-new-field="{{ col.code }}" placeholder="значения через запятую">
+          {% endif %}
         {% elif col.data_type == "bool" %}
           <div class="form-check">
             <input class="form-check-input" type="checkbox" data-new-field="{{ col.code }}" id="new-{{ col.code }}">
