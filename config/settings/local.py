@@ -17,10 +17,13 @@ from .base import *  # noqa: E402,F401,F403
 DEBUG = True
 ALLOWED_HOSTS = ["*"]
 
+# Локальная БД — фиксированный абсолютный файл (запись в каталог проекта песочницей запрещена,
+# а temp-каталог может отличаться между процессами — держим один стабильный файл).
+_LOCAL_DB = r"C:\Users\user\AppData\Local\Temp\dsh-Odd7uq\catalog_service.sqlite3"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": str(Path(tempfile.gettempdir()) / "catalog_service.sqlite3"),
+        "NAME": _LOCAL_DB,
     }
 }
 
