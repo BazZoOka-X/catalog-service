@@ -114,9 +114,14 @@
                 {% for opt in cell.options %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
               </select>
             {% elif cell.data_type == "list" %}
-              <select class="form-select form-select-sm d-none cell-input" data-column="{{ cell.code }}" data-type="list" multiple size="4">
-                {% for opt in cell.list_options %}<option value="{{ opt }}" {% if opt in cell.list_value %}selected{% endif %}>{{ opt }}</option>{% endfor %}
-              </select>
+              {% if cell.list_options %}
+                <select class="form-select form-select-sm d-none cell-input" data-column="{{ cell.code }}" data-type="list" multiple size="4">
+                  {% for opt in cell.list_options %}<option value="{{ opt }}" {% if opt in cell.list_value %}selected{% endif %}>{{ opt }}</option>{% endfor %}
+                </select>
+              {% else %}
+                <input class="form-control form-control-sm d-none cell-input" data-column="{{ cell.code }}" data-type="list"
+                       value="{{ cell.display|default_if_none:'' }}">
+              {% endif %}
             {% elif cell.data_type == "bool" %}
               <input class="form-check-input cell-input" type="checkbox" data-column="{{ cell.code }}" data-type="bool"
                      {% if cell.list_value and cell.list_value|first == 'true' %}checked{% endif %}>
