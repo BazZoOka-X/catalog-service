@@ -225,13 +225,20 @@ function readCellInput(input) {
   return input.value;
 }
 document.querySelectorAll('.cell-value').forEach(el => {
-  el.addEventListener('click', () => {
+  el.addEventListener('dblclick', (ev) => {
     const td = el.closest('td');
     const input = td.querySelector('.cell-input');
+    const isKey = td.querySelector('.cell-value').textContent !== '' && !input;
+    if (!input) {
+      const errBox = td.querySelector('.cell-error');
+      if (errBox) { errBox.textContent = 'Ключевое поле нельзя менять — это идентификатор строки'; errBox.classList.remove('d-none'); setTimeout(() => errBox.classList.add('d-none'), 2500); }
+      return;
+    }
     el.classList.add('d-none');
     input.classList.remove('d-none');
     if (input.tagName === "SELECT") input.focus();
     else if (input.type !== "checkbox") { input.focus(); showSuggestions(input); }
+    ev.stopPropagation();
   });
 });
 
