@@ -91,7 +91,7 @@ def catalog_detail(request, code: str):
     list_options = {}
     suggest_options = {}
     for col in columns:
-        if col.data_type == CatalogColumn.DataType.FK and col.fk_column_id:
+        if col.fk_column_id:
             target_col = col.fk_column
             values = target_col.catalog.rows.filter(deleted_at__isnull=True).values_list("data", flat=True)
             opts = {row.get(target_col.code) for row in values if row.get(target_col.code) not in (None, "")}
