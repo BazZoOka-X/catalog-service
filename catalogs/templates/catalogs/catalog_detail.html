@@ -230,7 +230,7 @@ document.querySelectorAll('.cell-value').forEach(el => {
     el.classList.add('d-none');
     input.classList.remove('d-none');
     if (input.tagName === "SELECT") input.focus();
-    else if (input.type !== "checkbox") input.focus();
+    else if (input.type !== "checkbox") { input.focus(); showSuggestions(input); }
   });
 });
 
@@ -412,8 +412,8 @@ function candidatesFor(input) {
 function showSuggestions(input) {
   const q = (input.value || '').trim().toLowerCase();
   const c = suggestContainerFor(input);
-  if (!q) { c.style.display = 'none'; return; }
-  const hits = candidatesFor(input).filter(v => v.toLowerCase().includes(q)).slice(0, 20);
+  const all = candidatesFor(input);
+  const hits = q ? all.filter(v => v.toLowerCase().includes(q)).slice(0, 20) : all.slice(0, 40);
   if (!hits.length) { c.style.display = 'none'; return; }
   c.innerHTML = hits.map((v, i) => '<div class="vf-opt' + (i === 0 ? ' vf-active' : '') + '" data-v="' + esc(v) + '">' + esc(v) + '</div>').join('');
   c.style.left = '0px';
@@ -426,6 +426,7 @@ function showSuggestions(input) {
 }
 
 document.querySelectorAll('.suggest-input, .suggest-cell').forEach(inp => {
+  inp.addEventListener('focus', () => showSuggestions(inp));
   inp.addEventListener('input', () => showSuggestions(inp));
   inp.addEventListener('keydown', e => {
     const c = inp._suggest;
