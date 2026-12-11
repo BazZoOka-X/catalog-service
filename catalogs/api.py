@@ -386,7 +386,7 @@ def create_row(request, code: str, payload: RowCreateIn):
 
     _require_editor(request, catalog)
 
-    result = validate_row(catalog, payload.data, strict_keys=True)
+    result = validate_row(catalog, payload.data, strict_keys=True, allow_missing_required=True)
     if not result.valid:
         raise HttpError(400, str(result.errors))
 

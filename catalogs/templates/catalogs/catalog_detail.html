@@ -36,6 +36,7 @@
         {% else %}
           <input class="form-control form-control-sm suggest-input" data-new-field="{{ col.code }}" data-type="{{ col.data_type }}"
                  data-src-opts="{{ col.suggest_opts|join:'|' }}"
+                 data-required="{% if col.is_required or col.is_key %}1{% endif %}" data-key="{% if col.is_key %}1{% endif %}" data-name="{{ col.name }}"
                  placeholder="{% if col.data_type == 'list' %}значения через запятую{% elif col.fk_column %}начните печатать — подбор из справочника{% else %}введите текст{% endif %}">
           {% if col.fk_column %}<div class="form-text small">Значения из «{{ col.fk_column.catalog.name }}»</div>{% endif %}
         {% endif %}
@@ -368,6 +369,13 @@ function toggleAddRow() {
 }
 
 function submitNewRow() {
+  const emptyReq = document.querySelector('#add-row-form input[data-required="1"][data-new-field]:not([type="checkbox"])');
+  if (emptyReq && (emptyReq.value.trim() === "")) {
+    showError("Заполните обязательное поле: " + (emptyReq.dataset.name || emptyReq.dataset.newField));
+    emptyReq.focus();
+    showSuggestions(emptyReq);
+    return;
+  }
   const fields = {};
   document.querySelectorAll('[data-new-field]').forEach(inp => {
     if (inp.type === "checkbox") {
