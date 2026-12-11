@@ -88,6 +88,8 @@ def catalog_detail(request, code: str):
 
     # Для колонок-ссылок (fk) — допустимые значения: бизнес-ключи целевого справочника.
     fk_options = {}
+    list_options = {}
+    suggest_options = {}
     for col in columns:
         if col.data_type == CatalogColumn.DataType.FK and col.fk_column_id:
             target_col = col.fk_column
@@ -98,9 +100,37 @@ def catalog_detail(request, code: str):
     for col in columns:
         col.fk_opts = fk_options.get(col.code, [])
 
+    # Варианты для текстовых колонок: значения, уже встречавшиеся в колонке
+    # (подсказки в datalist), чтобы «список из колонки» был у любой колонки.
+    suggest_options = {}
+    for col in columns:
+        if col.data_type in (CatalogColumn.DataType.FK, CatalogColumn.DataType.BOOL):
+            continue
+        try:
+            existing = (
+                catalog.rows.filter(deleted_at__isnull=True)
+                .values_list("data__" + col.code, flat=True)
+            )
+        except Exception:
+            continue
+        opts = set()
+        for v in existing:
+            if v is None or v == "":
+                continue
+            if isinstance(v, list):
+                opts.update(str(x).strip() for x in v if str(x).strip())
+            else:
+                opts.add(str(v).strip())
+        if opts:
+            suggest_options[col.code] = sorted(opts, key=str)
+
+    for col in columns:
+        col.fk_opts = fk_options.get(col.code, [])
+        col.list_opts = list_options.get(col.code, [])
+        col.suggest_opts = suggest_options.get(col.code, [])
+
     # Для колонок типа «Список» (list) — варианты из значений, уже встречающихся в колонке,
     # и из enum_values колонки (если заданы). Так список виден сразу, даже без строк.
-    list_options = {}
     for col in columns:
         if col.data_type == CatalogColumn.DataType.LIST:
             opts = set()
@@ -170,6 +200,7 @@ def catalog_detail(request, code: str):
                     "data_type": col.data_type,
                     "options": fk_options.get(col.code, []),
                     "list_options": list_options.get(col.code, []),
+                    "suggest_options": suggest_options.get(col.code, []),
                 }
                 for col in columns
             ],

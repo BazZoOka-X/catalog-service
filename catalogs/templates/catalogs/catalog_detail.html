@@ -49,7 +49,15 @@
           </div>
         {% else %}
           <input class="form-control form-control-sm" data-new-field="{{ col.code }}"
-                 type="{% if col.data_type == 'int' or col.data_type == 'decimal' or col.data_type == 'lat' or col.data_type == 'lon' %}number{% elif col.data_type == 'date' %}date{% else %}text{% endif %}">
+                 type="{% if col.data_type == 'int' or col.data_type == 'decimal' or col.data_type == 'lat' or col.data_type == 'lon' %}number{% elif col.data_type == 'date' %}date{% else %}text{% endif %}"
+                 list="suggest-{{ col.code }}"
+                 {% if col.suggest_opts %}placeholder="варианты из колонки"{% else %}placeholder="значения через запятую"{% endif %}>
+          {% if col.suggest_opts %}
+            <datalist id="suggest-{{ col.code }}">
+              {% for opt in col.suggest_opts %}<option value="{{ opt }}">{% endfor %}
+            </datalist>
+            <div class="form-text small">Варианты из уже заполненных значений колонки</div>
+          {% endif %}
         {% endif %}
       </div>
     {% endfor %}
@@ -127,7 +135,12 @@
                      {% if cell.list_value and cell.list_value|first == 'true' %}checked{% endif %}>
             {% else %}
               <input class="form-control form-control-sm d-none cell-input" data-column="{{ cell.code }}" data-type="{{ cell.data_type }}"
-                     value="{{ cell.display|default_if_none:'' }}">
+                     value="{{ cell.display|default_if_none:'' }}" list="suggest-cell-{{ cell.code }}">
+              {% if cell.suggest_options %}
+                <datalist id="suggest-cell-{{ cell.code }}">
+                  {% for opt in cell.suggest_options %}<option value="{{ opt }}">{% endfor %}
+                </datalist>
+              {% endif %}
             {% endif %}
             <div class="text-danger small d-none cell-error"></div>
           {% else %}
