@@ -35,11 +35,8 @@
           </div>
         {% else %}
           <input class="form-control form-control-sm suggest-input" data-new-field="{{ col.code }}" data-type="{{ col.data_type }}"
-                 list="suggest-{{ col.code }}"
-                 placeholder="{% if col.data_type == 'list' %}значения через запятую{% elif col.fk_column %}начните печатать — подсказки из справочника{% else %}введите текст{% endif %}">
-          <datalist id="suggest-{{ col.code }}">
-            {% for opt in col.suggest_opts %}<option value="{{ opt }}">{% endfor %}
-          </datalist>
+                 data-src-opts="{{ col.suggest_opts|join:'|' }}"
+                 placeholder="{% if col.data_type == 'list' %}значения через запятую{% elif col.fk_column %}начните печатать — подбор из справочника{% else %}введите текст{% endif %}">
           {% if col.fk_column %}<div class="form-text small">Значения из «{{ col.fk_column.catalog.name }}»</div>{% endif %}
         {% endif %}
       </div>
@@ -104,11 +101,9 @@
                      {% if cell.list_value and cell.list_value|first == 'true' %}checked{% endif %}>
             {% else %}
               <input class="form-control form-control-sm d-none cell-input suggest-cell" data-column="{{ cell.code }}" data-type="{{ cell.data_type }}"
-                     value="{{ cell.display|default_if_none:'' }}" list="suggest-cell-{{ cell.code }}"
-                     {% if cell.data_type == 'list' %}placeholder="значения через запятую"{% elif cell.is_ref %}placeholder="начните печатать — подсказки из справочника"{% endif %}>
-              <datalist id="suggest-cell-{{ cell.code }}">
-                {% for opt in cell.suggest_options %}<option value="{{ opt }}">{% endfor %}
-              </datalist>
+                     data-src-opts="{{ cell.suggest_options|join:'|' }}"
+                     value="{{ cell.display|default_if_none:'' }}"
+                     {% if cell.data_type == 'list' %}placeholder="значения через запятую"{% elif cell.is_ref %}placeholder="начните печатать — подбор из справочника"{% endif %}>
             {% endif %}
             <div class="text-danger small d-none cell-error"></div>
           {% else %}
@@ -409,10 +404,9 @@ function suggestContainerFor(input) {
 }
 
 function candidatesFor(input) {
-  const list = document.getElementById(input.getAttribute('list'));
-  const opts = list ? Array.from(list.options).map(o => o.value) : [];
-  const extra = input.dataset.fkOpts ? input.dataset.fkOpts.split('|') : [];
-  return Array.from(new Set(opts.concat(extra))).filter(Boolean);
+  const extra = input.dataset.srcOpts ? input.dataset.srcOpts.split('|') : [];
+  const fk = input.dataset.fkOpts ? input.dataset.fkOpts.split('|') : [];
+  return Array.from(new Set(extra.concat(fk))).filter(Boolean);
 }
 
 function showSuggestions(input) {
