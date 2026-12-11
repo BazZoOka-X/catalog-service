@@ -198,6 +198,7 @@ def catalog_detail(request, code: str):
                     "list_value": list_value(row.data.get(col.code)),
                     "is_key": col.is_key,
                     "data_type": col.data_type,
+                    "is_ref": bool(col.fk_column_id),
                     "options": fk_options.get(col.code, []),
                     "list_options": list_options.get(col.code, []),
                     "suggest_options": suggest_options.get(col.code, []),

@@ -28,7 +28,7 @@
     {% for col in columns %}
       <div class="col-md-4">
         <label class="form-label small">{{ col.name }}{% if col.is_required or col.is_key %} <span class="text-danger">*</span>{% endif %}</label>
-        {% if col.data_type == "fk" %}
+        {% if col.data_type == "fk" or col.fk_column %}
           <select class="form-select form-select-sm" data-new-field="{{ col.code }}">
             <option value=""></option>
             {% for opt in col.fk_opts %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
@@ -116,7 +116,7 @@
         <td data-column="{{ cell.code }}" data-type="{{ cell.data_type }}">
           {% if can_edit and not show_deleted and not cell.is_key %}
             <span class="cell-value" data-column="{{ cell.code }}">{{ cell.display|default_if_none:"" }}</span>
-            {% if cell.data_type == "fk" %}
+            {% if cell.data_type == "fk" or cell.is_ref %}
               <select class="form-select form-select-sm d-none cell-input" data-column="{{ cell.code }}" data-type="fk">
                 <option value=""></option>
                 {% for opt in cell.options %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
