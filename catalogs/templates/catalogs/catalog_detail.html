@@ -375,7 +375,7 @@ function toggleAddRow() {
   if (first) { first.focus(); showSuggestions(first); }
 }
 
-function submitNewRow() {
+async function submitNewRow() {
   const emptyReq = document.querySelector('#add-row-form input[data-required="1"][data-new-field]:not([type="checkbox"])');
   if (emptyReq && (emptyReq.value.trim() === "")) {
     showError("Заполните обязательное поле: " + (emptyReq.dataset.name || emptyReq.dataset.newField));
