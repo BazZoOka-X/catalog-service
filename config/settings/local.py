@@ -17,13 +17,14 @@ from .base import *  # noqa: E402,F401,F403
 DEBUG = True
 ALLOWED_HOSTS = ["*"]
 
-# Локальная БД — фиксированный абсолютный файл (запись в каталог проекта песочницей запрещена,
-# а temp-каталог может отличаться между процессами — держим один стабильный файл).
-_LOCAL_DB = r"C:\Users\user\AppData\Local\Temp\dsh-Odd7uq\catalog_service.sqlite3"
+# Локальная БД — единый стабильный файл вне temp-каталогов задач (они разные у процессов),
+# вне каталога проекта (запись туда песочницей запрещена). Переопределяется через CS_DB_PATH.
+import os as _os
+_CS_DB = _os.environ.get("CS_DB_PATH", r"C:\Users\user\catalog_service_data\catalog_service.sqlite3")
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": _LOCAL_DB,
+        "NAME": _CS_DB,
     }
 }
 
