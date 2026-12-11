@@ -37,7 +37,8 @@
           <input class="form-control form-control-sm suggest-input" data-new-field="{{ col.code }}" data-type="{{ col.data_type }}"
                  data-src-opts="{{ col.suggest_opts|join:'|' }}"
                  data-required="{% if col.is_required or col.is_key %}1{% endif %}" data-key="{% if col.is_key %}1{% endif %}" data-name="{{ col.name }}"
-                 placeholder="{% if col.data_type == 'list' %}значения через запятую{% elif col.fk_column %}начните печатать — подбор из справочника{% else %}введите текст{% endif %}">
+                 type="{% if col.data_type == 'int' or col.data_type == 'decimal' or col.data_type == 'lat' or col.data_type == 'lon' %}number{% elif col.data_type == 'date' %}date{% else %}text{% endif %}"
+                 placeholder="{% if col.data_type == 'list' %}значения через запятую{% elif col.fk_column %}начните печатать — подбор из справочника{% elif col.data_type == 'date' %}выберите дату{% else %}введите текст{% endif %}">
           {% if col.fk_column %}<div class="form-text small">Значения из «{{ col.fk_column.catalog.name }}»</div>{% endif %}
         {% endif %}
       </div>
@@ -104,6 +105,8 @@
               <input class="form-control form-control-sm d-none cell-input suggest-cell" data-column="{{ cell.code }}" data-type="{{ cell.data_type }}"
                      data-src-opts="{{ cell.suggest_options|join:'|' }}"
                      value="{{ cell.display|default_if_none:'' }}"
+                     type="{% if cell.data_type == 'int' or cell.data_type == 'decimal' or cell.data_type == 'lat' or cell.data_type == 'lon' %}number{% elif cell.data_type == 'date' %}date{% else %}text{% endif %}"
+                     {% if cell.data_type == 'date' %}inputmode=""{% endif %}
                      {% if cell.data_type == 'list' %}placeholder="значения через запятую"{% elif cell.is_ref %}placeholder="начните печатать — подбор из справочника"{% endif %}>
             {% endif %}
             <div class="text-danger small d-none cell-error"></div>
@@ -465,6 +468,13 @@ document.querySelectorAll('.suggest-input, .suggest-cell').forEach(inp => {
     else if (e.key === 'Escape') { c.style.display = 'none'; }
   });
   inp.addEventListener('blur', () => { const c = inp._suggest; if (c) setTimeout(() => { c.style.display = 'none'; }, 120); });
+});
+
+// Нативный календарь для полей даты (type=date открывает пикер по клику/фокусу)
+document.addEventListener('click', function (e) {
+  if (e.target && e.target.type === 'date') {
+    try { if (typeof e.target.showPicker === 'function') setTimeout(() => { try { e.target.showPicker(); } catch (er) {} }, 80); } catch (er) {}
+  }
 });
 </script>
 {% endblock %}
