@@ -430,11 +430,15 @@ document.querySelectorAll('.suggest-input, .suggest-cell').forEach(inp => {
   inp.addEventListener('input', () => showSuggestions(inp));
   inp.addEventListener('keydown', e => {
     const c = inp._suggest;
-    if (!c || c.style.display === 'none') return;
+    if (!c || c.style.display === 'none') {
+      if (e.key === 'Enter' && inp.closest('#add-row-form')) { submitNewRow(); }
+      if (e.key === 'Enter' && inp.classList.contains('cell-input')) { inp.blur(); }
+      return;
+    }
     const act = c.querySelector('.vf-active');
-    if (e.key === 'ArrowDown') { e.preventDefault(); if (act) act.classList.remove('vf-active'); const n = act ? act.nextElementSibling : c.firstElementChild; if (n) n.classList.add('vf-active'); }
+    if (e.key === 'Enter') { e.preventDefault(); if (act) { inp.value = act.dataset.v; c.style.display = 'none'; if (inp.closest('#add-row-form')) submitNewRow(); else if (inp.classList.contains('cell-input')) inp.blur(); } }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); if (act) act.classList.remove('vf-active'); const n = act ? act.nextElementSibling : c.firstElementChild; if (n) n.classList.add('vf-active'); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); if (act) act.classList.remove('vf-active'); const p = act ? act.previousElementSibling : c.lastElementChild; if (p) p.classList.add('vf-active'); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (act) { inp.value = act.dataset.v; c.style.display = 'none'; inp.dispatchEvent(new Event('input')); } }
     else if (e.key === 'Escape') { c.style.display = 'none'; }
   });
   inp.addEventListener('blur', () => { const c = inp._suggest; if (c) setTimeout(() => { c.style.display = 'none'; }, 120); });
