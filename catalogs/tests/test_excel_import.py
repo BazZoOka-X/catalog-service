@@ -80,3 +80,18 @@ def test_import_full_replace_deletes_missing(catalog):
     active = CatalogRow.objects.filter(catalog=catalog, deleted_at__isnull=True)
     assert active.count() == 1
     assert active.first().data["code"] == "C1"
+
+
+def test_import_resurrects_soft_deleted_row(catalog):
+    """Мягко удалённая строка с тем же ключом возвращается при повторном импорте."""
+    CatalogRow.objects.create(
+        catalog=catalog, key_data={"code": "X"}, key_hash="",
+        data={"code": "X", "name": "Старое"}, status=CatalogRow.Status.COMPLETE,
+        deleted_at=__import__("django.utils.timezone", fromlist=["now"]).now(),
+    )
+    rows = [{"row_number": 2, "data": {"code": "X", "name": "Новое"}}]
+    result = import_rows(catalog, rows, full_replace=True)
+    assert result.updated == 1
+    active = CatalogRow.objects.filter(catalog=catalog, deleted_at__isnull=True, key_data__code="X")
+    assert active.exists()
+    assert active.first().data["name"] == "Новое"

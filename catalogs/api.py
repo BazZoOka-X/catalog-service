@@ -227,11 +227,19 @@ def upsert_rows(request, code: str, payload: UpsertIn):
             if was_created:
                 created += 1
             else:
-                # Обновляем только если данные изменились
+                changed = False
+                # «Воскрешаем» мягко удалённую строку и поднимаем её актуальными данными.
+                if obj.deleted_at is not None:
+                    obj.deleted_at = None
+                    changed = True
                 if obj.data != result.cleaned:
                     obj.data = result.cleaned
+                    changed = True
+                if obj.status != status:
                     obj.status = status
-                    obj.save(update_fields=["data", "status", "updated_at"])
+                    changed = True
+                if changed:
+                    obj.save(update_fields=["data", "status", "deleted_at", "updated_at"])
                     updated += 1
                 else:
                     unchanged += 1

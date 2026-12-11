@@ -136,13 +136,23 @@ def import_rows(catalog: Catalog, rows: list[dict], *, full_replace: bool = Fals
         )
         if was_created:
             result.created += 1
-        elif obj.data != validation.cleaned:
-            obj.data = validation.cleaned
-            obj.status = status
-            obj.save(update_fields=["data", "status", "updated_at"])
-            result.updated += 1
         else:
-            result.unchanged += 1
+            changed = False
+            # «Воскрешаем» мягко удалённую строку и поднимаем её актуальными данными.
+            if obj.deleted_at is not None:
+                obj.deleted_at = None
+                changed = True
+            if obj.data != validation.cleaned:
+                obj.data = validation.cleaned
+                changed = True
+            if obj.status != status:
+                obj.status = status
+                changed = True
+            if changed:
+                obj.save(update_fields=["data", "status", "deleted_at", "updated_at"])
+                result.updated += 1
+            else:
+                result.unchanged += 1
 
     # Предупреждаем о дублях бизнес-ключа в файле (они схлопываются в одну строку).
     dup_keys = [k for k, c in key_counts.items() if c > 1]

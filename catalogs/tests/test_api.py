@@ -92,6 +92,28 @@ def test_snapshot_returns_rows(client, catalog, auth_headers):
     assert body["rows"][0]["key_data"] == {"code": "C001"}
 
 
+def test_upsert_resurrects_soft_deleted_row(client, catalog, auth_headers):
+    from django.utils import timezone
+
+    CatalogRow.objects.create(
+        catalog=catalog,
+        key_data={"code": "C099"},
+        key_hash="z" * 64,
+        data={"code": "C099", "name": "Старое"},
+        status=CatalogRow.Status.COMPLETE,
+        deleted_at=timezone.now(),
+    )
+    payload = {"rows": [{"data": {"code": "C099", "name": "Возвращённое"}}]}
+    resp = client.post(
+        f"/api/catalogs/{catalog.code}/upsert/",
+        data=payload, content_type="application/json", **auth_headers,
+    )
+    assert resp.status_code == 200, resp.content
+    row = CatalogRow.objects.get(catalog=catalog, key_data__code="C099")
+    assert row.deleted_at is None
+    assert row.data["name"] == "Возвращённое"
+
+
 def test_no_auth_returns_401(client, catalog):
     resp = client.get(f"/api/catalogs/{catalog.code}/rows/")
     assert resp.status_code == 401
