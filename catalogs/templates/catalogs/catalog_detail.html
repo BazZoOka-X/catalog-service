@@ -28,36 +28,19 @@
     {% for col in columns %}
       <div class="col-md-4">
         <label class="form-label small">{{ col.name }}{% if col.is_required or col.is_key %} <span class="text-danger">*</span>{% endif %}</label>
-        {% if col.data_type == "fk" or col.fk_column %}
-          <select class="form-select form-select-sm" data-new-field="{{ col.code }}">
-            <option value=""></option>
-            {% for opt in col.fk_opts %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
-          </select>
-        {% elif col.data_type == "list" %}
-          {% if col.list_opts %}
-            <select class="form-select form-select-sm" data-new-field="{{ col.code }}" multiple size="4">
-              {% for opt in col.list_opts %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
-            </select>
-            <div class="form-text small">Несколько значений — выбрать с Ctrl/Cmd</div>
-          {% else %}
-            <input class="form-control form-control-sm" data-new-field="{{ col.code }}" placeholder="значения через запятую">
-          {% endif %}
-        {% elif col.data_type == "bool" %}
+        {% if col.data_type == "bool" %}
           <div class="form-check">
             <input class="form-check-input" type="checkbox" data-new-field="{{ col.code }}" id="new-{{ col.code }}" checked>
             <label class="form-check-label small" for="new-{{ col.code }}">да (по умолчанию)</label>
           </div>
         {% else %}
-          <input class="form-control form-control-sm" data-new-field="{{ col.code }}"
-                 type="{% if col.data_type == 'int' or col.data_type == 'decimal' or col.data_type == 'lat' or col.data_type == 'lon' %}number{% elif col.data_type == 'date' %}date{% else %}text{% endif %}"
+          <input class="form-control form-control-sm suggest-input" data-new-field="{{ col.code }}" data-type="{{ col.data_type }}"
                  list="suggest-{{ col.code }}"
-                 {% if col.suggest_opts %}placeholder="варианты из колонки"{% else %}placeholder="значения через запятую"{% endif %}>
-          {% if col.suggest_opts %}
-            <datalist id="suggest-{{ col.code }}">
-              {% for opt in col.suggest_opts %}<option value="{{ opt }}">{% endfor %}
-            </datalist>
-            <div class="form-text small">Варианты из уже заполненных значений колонки</div>
-          {% endif %}
+                 placeholder="{% if col.data_type == 'list' %}значения через запятую{% elif col.fk_column %}начните печатать — подсказки из справочника{% else %}введите текст{% endif %}">
+          <datalist id="suggest-{{ col.code }}">
+            {% for opt in col.suggest_opts %}<option value="{{ opt }}">{% endfor %}
+          </datalist>
+          {% if col.fk_column %}<div class="form-text small">Значения из «{{ col.fk_column.catalog.name }}»</div>{% endif %}
         {% endif %}
       </div>
     {% endfor %}
@@ -116,31 +99,16 @@
         <td data-column="{{ cell.code }}" data-type="{{ cell.data_type }}">
           {% if can_edit and not show_deleted and not cell.is_key %}
             <span class="cell-value" data-column="{{ cell.code }}">{{ cell.display|default_if_none:"" }}</span>
-            {% if cell.data_type == "fk" or cell.is_ref %}
-              <select class="form-select form-select-sm d-none cell-input" data-column="{{ cell.code }}" data-type="fk">
-                <option value=""></option>
-                {% for opt in cell.options %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
-              </select>
-            {% elif cell.data_type == "list" %}
-              {% if cell.list_options %}
-                <select class="form-select form-select-sm d-none cell-input" data-column="{{ cell.code }}" data-type="list" multiple size="4">
-                  {% for opt in cell.list_options %}<option value="{{ opt }}" {% if opt in cell.list_value %}selected{% endif %}>{{ opt }}</option>{% endfor %}
-                </select>
-              {% else %}
-                <input class="form-control form-control-sm d-none cell-input" data-column="{{ cell.code }}" data-type="list"
-                       value="{{ cell.display|default_if_none:'' }}">
-              {% endif %}
-            {% elif cell.data_type == "bool" %}
+            {% if cell.data_type == "bool" %}
               <input class="form-check-input cell-input" type="checkbox" data-column="{{ cell.code }}" data-type="bool"
                      {% if cell.list_value and cell.list_value|first == 'true' %}checked{% endif %}>
             {% else %}
-              <input class="form-control form-control-sm d-none cell-input" data-column="{{ cell.code }}" data-type="{{ cell.data_type }}"
-                     value="{{ cell.display|default_if_none:'' }}" list="suggest-cell-{{ cell.code }}">
-              {% if cell.suggest_options %}
-                <datalist id="suggest-cell-{{ cell.code }}">
-                  {% for opt in cell.suggest_options %}<option value="{{ opt }}">{% endfor %}
-                </datalist>
-              {% endif %}
+              <input class="form-control form-control-sm d-none cell-input suggest-cell" data-column="{{ cell.code }}" data-type="{{ cell.data_type }}"
+                     value="{{ cell.display|default_if_none:'' }}" list="suggest-cell-{{ cell.code }}"
+                     {% if cell.data_type == 'list' %}placeholder="значения через запятую"{% elif cell.is_ref %}placeholder="начните печатать — подсказки из справочника"{% endif %}>
+              <datalist id="suggest-cell-{{ cell.code }}">
+                {% for opt in cell.suggest_options %}<option value="{{ opt }}">{% endfor %}
+              </datalist>
             {% endif %}
             <div class="text-danger small d-none cell-error"></div>
           {% else %}
@@ -260,8 +228,6 @@ function readCellInput(input) {
   }
   return input.value;
 }
-
-// Клик по значению → показать поле
 document.querySelectorAll('.cell-value').forEach(el => {
   el.addEventListener('click', () => {
     const td = el.closest('td');
@@ -430,5 +396,53 @@ async function submitNewRow() {
     showError(detail);
   }
 }
+
+function suggestContainerFor(input) {
+  let c = input.parentElement.querySelector('.vf-suggest');
+  if (!c) {
+    c = document.createElement('div');
+    c.className = 'vf-suggest';
+    input.parentElement.style.position = 'relative';
+    input.parentElement.appendChild(c);
+  }
+  return c;
+}
+
+function candidatesFor(input) {
+  const list = document.getElementById(input.getAttribute('list'));
+  const opts = list ? Array.from(list.options).map(o => o.value) : [];
+  const extra = input.dataset.fkOpts ? input.dataset.fkOpts.split('|') : [];
+  return Array.from(new Set(opts.concat(extra))).filter(Boolean);
+}
+
+function showSuggestions(input) {
+  const q = (input.value || '').trim().toLowerCase();
+  const c = suggestContainerFor(input);
+  if (!q) { c.style.display = 'none'; return; }
+  const hits = candidatesFor(input).filter(v => v.toLowerCase().includes(q)).slice(0, 20);
+  if (!hits.length) { c.style.display = 'none'; return; }
+  c.innerHTML = hits.map((v, i) => '<div class="vf-opt' + (i === 0 ? ' vf-active' : '') + '" data-v="' + esc(v) + '">' + esc(v) + '</div>').join('');
+  c.style.left = '0px';
+  c.style.top = (input.offsetTop + input.offsetHeight) + 'px';
+  c.style.display = 'block';
+  c.querySelectorAll('.vf-opt').forEach(o => {
+    o.addEventListener('mousedown', e => { e.preventDefault(); input.value = o.dataset.v; c.style.display = 'none'; input.dispatchEvent(new Event('input')); });
+  });
+  input._suggest = c;
+}
+
+document.querySelectorAll('.suggest-input, .suggest-cell').forEach(inp => {
+  inp.addEventListener('input', () => showSuggestions(inp));
+  inp.addEventListener('keydown', e => {
+    const c = inp._suggest;
+    if (!c || c.style.display === 'none') return;
+    const act = c.querySelector('.vf-active');
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (act) act.classList.remove('vf-active'); const n = act ? act.nextElementSibling : c.firstElementChild; if (n) n.classList.add('vf-active'); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (act) act.classList.remove('vf-active'); const p = act ? act.previousElementSibling : c.lastElementChild; if (p) p.classList.add('vf-active'); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (act) { inp.value = act.dataset.v; c.style.display = 'none'; inp.dispatchEvent(new Event('input')); } }
+    else if (e.key === 'Escape') { c.style.display = 'none'; }
+  });
+  inp.addEventListener('blur', () => { const c = inp._suggest; if (c) setTimeout(() => { c.style.display = 'none'; }, 120); });
+});
 </script>
 {% endblock %}

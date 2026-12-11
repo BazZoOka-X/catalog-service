@@ -100,46 +100,24 @@ def catalog_detail(request, code: str):
     for col in columns:
         col.fk_opts = fk_options.get(col.code, [])
 
-    # Варианты для текстовых колонок: значения, уже встречавшиеся в колонке
-    # (подсказки в datalist), чтобы «список из колонки» был у любой колонки.
+    # Варианты для подсказок при вводе:
+    # - для любой колонки: значения, уже встречавшиеся в колонке;
+    # - для fk: дополнительно значения целевого справочника (чтобы dropdown fk был сразу виден);
+    # - для list: ещё enum_values колонки.
     suggest_options = {}
+    fk_by_code = {code: opts for code, opts in fk_options.items()}
+    list_options = {}
     for col in columns:
-        if col.data_type in (CatalogColumn.DataType.FK, CatalogColumn.DataType.BOOL):
-            continue
-        try:
-            existing = (
-                catalog.rows.filter(deleted_at__isnull=True)
-                .values_list("data__" + col.code, flat=True)
-            )
-        except Exception:
-            continue
         opts = set()
-        for v in existing:
-            if v is None or v == "":
-                continue
-            if isinstance(v, list):
-                opts.update(str(x).strip() for x in v if str(x).strip())
-            else:
-                opts.add(str(v).strip())
-        if opts:
-            suggest_options[col.code] = sorted(opts, key=str)
-
-    for col in columns:
-        col.fk_opts = fk_options.get(col.code, [])
-        col.list_opts = list_options.get(col.code, [])
-        col.suggest_opts = suggest_options.get(col.code, [])
-
-    # Для колонок типа «Список» (list) — варианты из значений, уже встречающихся в колонке,
-    # и из enum_values колонки (если заданы). Так список виден сразу, даже без строк.
-    for col in columns:
-        if col.data_type == CatalogColumn.DataType.LIST:
-            opts = set()
-            if isinstance(col.enum_values, list):
-                for item in col.enum_values:
-                    if isinstance(item, dict) and item.get("code"):
-                        opts.add(str(item["code"]))
-                    elif item is not None:
-                        opts.add(str(item))
+        if col.fk_column_id and col.code in fk_by_code:
+            opts.update(fk_by_code[col.code])
+        if col.data_type == CatalogColumn.DataType.LIST and isinstance(col.enum_values, list):
+            for item in col.enum_values:
+                if isinstance(item, dict) and item.get("code"):
+                    opts.add(str(item["code"]))
+                elif item is not None:
+                    opts.add(str(item))
+        if col.data_type not in (CatalogColumn.DataType.BOOL,):
             try:
                 existing = (
                     catalog.rows.filter(deleted_at__isnull=True)
@@ -153,12 +131,16 @@ def catalog_detail(request, code: str):
                     else:
                         opts.add(str(v).strip())
             except Exception:
-                # некоторые бэкенды не поддерживают такой lookup — просто пропускаем
                 pass
+        if opts:
+            suggest_options[col.code] = sorted(opts, key=str)
+        if col.data_type == CatalogColumn.DataType.LIST:
             list_options[col.code] = sorted(opts, key=str)
 
     for col in columns:
+        col.fk_opts = fk_options.get(col.code, [])
         col.list_opts = list_options.get(col.code, [])
+        col.suggest_opts = suggest_options.get(col.code, [])
 
     def list_value(value):
         if isinstance(value, list):

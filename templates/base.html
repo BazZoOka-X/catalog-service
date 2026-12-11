@@ -72,6 +72,14 @@
       --bs-btn-active-color: #fff;
     }
 
+    .vf-suggest {
+      position: absolute; z-index: 9000; background: #fff; border: 1px solid #d5d5d5;
+      border-top: 3px solid var(--vf-orange); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12);
+      max-height: 220px; overflow-y: auto; min-width: 220px; display: none;
+    }
+    .vf-suggest .vf-opt { padding: 6px 10px; cursor: pointer; font-size: .85rem; }
+    .vf-suggest .vf-opt:hover, .vf-suggest .vf-opt.vf-active { background: #fff1ea; color: #161616; }
+
     h1, h2, h3, h4, h5 { font-weight: 800; }
     h1 { letter-spacing: -.5px; }
     .vf-page-title { border-left: 4px solid var(--vf-orange); padding-left: .7rem; }
