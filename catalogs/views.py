@@ -98,26 +98,34 @@ def catalog_detail(request, code: str):
     for col in columns:
         col.fk_opts = fk_options.get(col.code, [])
 
-    # Для колонок типа «Список» (list) — варианты из значений, уже встречающихся в колонке.
+    # Для колонок типа «Список» (list) — варианты из значений, уже встречающихся в колонке,
+    # и из enum_values колонки (если заданы). Так список виден сразу, даже без строк.
     list_options = {}
-    if columns and any(c.data_type == CatalogColumn.DataType.LIST for c in columns):
-        for col in columns:
-            if col.data_type == CatalogColumn.DataType.LIST:
+    for col in columns:
+        if col.data_type == CatalogColumn.DataType.LIST:
+            opts = set()
+            if isinstance(col.enum_values, list):
+                for item in col.enum_values:
+                    if isinstance(item, dict) and item.get("code"):
+                        opts.add(str(item["code"]))
+                    elif item is not None:
+                        opts.add(str(item))
+            try:
                 existing = (
                     catalog.rows.filter(deleted_at__isnull=True)
-                    .exclude(data__has_key=False)
                     .values_list("data__" + col.code, flat=True)
-                    .distinct()
                 )
-                opts = []
                 for v in existing:
                     if v is None or v == "":
                         continue
                     if isinstance(v, list):
-                        opts.extend(str(x) for x in v if str(x).strip())
+                        opts.update(str(x).strip() for x in v if str(x).strip())
                     else:
-                        opts.append(str(v).strip())
-                list_options[col.code] = sorted(set(opts), key=str)
+                        opts.add(str(v).strip())
+            except Exception:
+                # некоторые бэкенды не поддерживают такой lookup — просто пропускаем
+                pass
+            list_options[col.code] = sorted(opts, key=str)
 
     for col in columns:
         col.list_opts = list_options.get(col.code, [])
