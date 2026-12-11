@@ -33,10 +33,19 @@
             <option value=""></option>
             {% for opt in col.fk_opts %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
           </select>
+        {% elif col.data_type == "list" %}
+          <select class="form-select form-select-sm" data-new-field="{{ col.code }}" multiple size="4">
+            {% for opt in col.list_opts %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
+          </select>
+          <div class="form-text small">Несколько значений — выбрать с Ctrl/Cmd</div>
+        {% elif col.data_type == "bool" %}
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" data-new-field="{{ col.code }}" id="new-{{ col.code }}">
+            <label class="form-check-label small" for="new-{{ col.code }}">да</label>
+          </div>
         {% else %}
           <input class="form-control form-control-sm" data-new-field="{{ col.code }}"
-                 type="{% if col.data_type == 'int' or col.data_type == 'decimal' or col.data_type == 'lat' or col.data_type == 'lon' %}number{% elif col.data_type == 'date' %}date{% else %}text{% endif %}"
-                 {% if col.data_type == 'list' %}placeholder="значения через запятую"{% endif %}>
+                 type="{% if col.data_type == 'int' or col.data_type == 'decimal' or col.data_type == 'lat' or col.data_type == 'lon' %}number{% elif col.data_type == 'date' %}date{% else %}text{% endif %}">
         {% endif %}
       </div>
     {% endfor %}
@@ -100,6 +109,13 @@
                 <option value=""></option>
                 {% for opt in cell.options %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
               </select>
+            {% elif cell.data_type == "list" %}
+              <select class="form-select form-select-sm d-none cell-input" data-column="{{ cell.code }}" data-type="list" multiple size="4">
+                {% for opt in cell.list_options %}<option value="{{ opt }}" {% if opt in cell.list_value %}selected{% endif %}>{{ opt }}</option>{% endfor %}
+              </select>
+            {% elif cell.data_type == "bool" %}
+              <input class="form-check-input cell-input" type="checkbox" data-column="{{ cell.code }}" data-type="bool"
+                     {% if cell.list_value and cell.list_value|first == 'true' %}checked{% endif %}>
             {% else %}
               <input class="form-control form-control-sm d-none cell-input" data-column="{{ cell.code }}" data-type="{{ cell.data_type }}"
                      value="{{ cell.display|default_if_none:'' }}">
@@ -213,6 +229,16 @@ async function copyError() {
   }
 }
 
+function readCellInput(input) {
+  if (input.type === "checkbox") {
+    return input.checked ? "true" : "false";
+  }
+  if (input.multiple) {
+    return Array.from(input.selectedOptions).map(o => o.value).join(", ");
+  }
+  return input.value;
+}
+
 // Клик по значению → показать поле
 document.querySelectorAll('.cell-value').forEach(el => {
   el.addEventListener('click', () => {
@@ -220,18 +246,18 @@ document.querySelectorAll('.cell-value').forEach(el => {
     const input = td.querySelector('.cell-input');
     el.classList.add('d-none');
     input.classList.remove('d-none');
-    input.focus();
-    if (input.select) input.select();
+    if (input.tagName === "SELECT") input.focus();
+    else if (input.type !== "checkbox") input.focus();
   });
 });
 
-// Enter или blur → сохранить
+// Enter/blur/Escape → сохранить
 document.querySelectorAll('.cell-input').forEach(input => {
   const save = async () => {
     const td = input.closest('td');
     const rowId = input.closest('tr').dataset.rowId;
     const columnCode = input.dataset.column;
-    const value = input.value;
+    const value = readCellInput(input);
     const errBox = td.querySelector('.cell-error');
 
     input.classList.add('d-none');
@@ -251,7 +277,11 @@ document.querySelectorAll('.cell-input').forEach(input => {
     const span = td.querySelector('.cell-value');
     span.textContent = displayValue(data.value);
     span.classList.remove('d-none');
-    input.value = displayValue(data.value);
+    if (input.type === "checkbox") {
+      input.checked = data.value === true || data.value === "true";
+    } else if (!input.multiple) {
+      input.value = displayValue(data.value);
+    }
     td.closest('tr').querySelector('[data-status-badge]').textContent = data.status_display;
   };
 
@@ -349,7 +379,13 @@ async function restoreRow(rowId) {
 async function submitNewRow() {
   const fields = {};
   document.querySelectorAll('[data-new-field]').forEach(inp => {
-    fields[inp.dataset.newField] = inp.value;
+    if (inp.type === "checkbox") {
+      fields[inp.dataset.newField] = inp.checked ? "true" : "false";
+    } else if (inp.multiple) {
+      fields[inp.dataset.newField] = Array.from(inp.selectedOptions).map(o => o.value).join(", ");
+    } else {
+      fields[inp.dataset.newField] = inp.value;
+    }
   });
   const res = await fetch(`/api/catalogs/{{ catalog.code }}/rows/`, {
     method: 'POST',

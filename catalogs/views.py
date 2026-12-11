@@ -98,6 +98,37 @@ def catalog_detail(request, code: str):
     for col in columns:
         col.fk_opts = fk_options.get(col.code, [])
 
+    # Для колонок типа «Список» (list) — варианты из значений, уже встречающихся в колонке.
+    list_options = {}
+    if columns and any(c.data_type == CatalogColumn.DataType.LIST for c in columns):
+        for col in columns:
+            if col.data_type == CatalogColumn.DataType.LIST:
+                existing = (
+                    catalog.rows.filter(deleted_at__isnull=True)
+                    .exclude(data__has_key=False)
+                    .values_list("data__" + col.code, flat=True)
+                    .distinct()
+                )
+                opts = []
+                for v in existing:
+                    if v is None or v == "":
+                        continue
+                    if isinstance(v, list):
+                        opts.extend(str(x) for x in v if str(x).strip())
+                    else:
+                        opts.append(str(v).strip())
+                list_options[col.code] = sorted(set(opts), key=str)
+
+    for col in columns:
+        col.list_opts = list_options.get(col.code, [])
+
+    def list_value(value):
+        if isinstance(value, list):
+            return [str(v) for v in value if str(v).strip()]
+        if value is None or value == "":
+            return []
+        return [str(v).strip() for v in str(value).split(",") if str(v).strip()]
+
     def cell_display(value):
         if isinstance(value, list):
             return ", ".join(str(v) for v in value)
@@ -126,9 +157,11 @@ def catalog_detail(request, code: str):
                     "code": col.code,
                     "value": row.data.get(col.code),
                     "display": cell_display(row.data.get(col.code)),
+                    "list_value": list_value(row.data.get(col.code)),
                     "is_key": col.is_key,
                     "data_type": col.data_type,
                     "options": fk_options.get(col.code, []),
+                    "list_options": list_options.get(col.code, []),
                 }
                 for col in columns
             ],
