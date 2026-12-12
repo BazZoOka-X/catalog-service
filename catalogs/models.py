@@ -146,6 +146,11 @@ class CatalogColumn(models.Model):
         help_text='Для типа «enum»: список вида [{"code": "active", "label": "Активен"}, ...].',
         encoder=DjangoJSONEncoder,
     )
+    help_text = models.CharField(
+        max_length=500, blank=True, default="",
+        verbose_name="Подсказка к колонке (tooltip)",
+        help_text="Текст-подсказка, показывается в заголовке колонки при наведении.",
+    )
     fk_column = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL,
         related_name="referenced_by", verbose_name="Колонка другого справочника",

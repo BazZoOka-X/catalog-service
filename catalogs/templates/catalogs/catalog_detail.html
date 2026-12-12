@@ -83,7 +83,14 @@
         <th>#</th>
         <th>Статус</th>
         {% for col in columns %}
-          <th>{{ col.name }}{% if col.is_key %} <span class="text-danger">*</span>{% endif %}</th>
+          <th>
+            <span class="fw-semibold">{{ col.name }}{% if col.is_key %} <span class="text-danger">*</span>{% endif %}</span>
+            {% if col.help_text %}
+              <span class="badge text-bg-secondary align-middle ms-1" role="button"
+                    data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ col.help_text }}"
+                    title="{{ col.help_text }}">?</span>
+            {% endif %}
+          </th>
         {% endfor %}
         <th>Обновлено</th>
         {% if can_edit %}<th class="text-end">Действия</th>{% endif %}
@@ -522,5 +529,8 @@ async function restoreVersion(rowId, versionId) {
     const t = await res.text().catch(() => ''); showError(t.slice(0, 400) || 'Ошибка восстановления');
   }
 }
+
+// Подсказки колонок (tooltip по ?-баджу в заголовке)
+document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => bootstrap.Tooltip.getOrCreateInstance(el));
 </script>
 {% endblock %}

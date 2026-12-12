@@ -533,6 +533,7 @@ def catalog_columns(request, code: str):
             "is_key": c.is_key, "is_required": c.is_required,
             "fk_catalog": c.fk_column.catalog.code if c.fk_column else None,
             "fk_column": c.fk_column.code if c.fk_column else None,
+            "help_text": c.help_text,
         }
         for c in catalog.columns.all().order_by("order")
     ]

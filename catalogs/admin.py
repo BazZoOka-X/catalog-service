@@ -11,7 +11,7 @@ class CatalogColumnInline(admin.StackedInline):
     fields = [
         ("code", "name"),
         ("data_type", "is_key", "is_required", "order"),
-        ("regex_pattern", "enum_values", "fk_column"),
+        ("regex_pattern", "enum_values", "fk_column", "help_text"),
     ]
 
     class Media:
@@ -32,6 +32,11 @@ class CatalogColumnAdmin(admin.ModelAdmin):
     list_display = ("code", "name", "catalog", "data_type", "is_key", "is_required", "order")
     list_filter = ("data_type", "catalog")
     search_fields = ("code", "name", "catalog__code", "catalog__name")
+    fieldsets = (
+        (None, {"fields": ("catalog", "code", "name", "help_text")}),
+        ("Тип и валидация", {"fields": ("data_type", "is_key", "is_required", "order", "regex_pattern", "enum_values")}),
+        ("Ссылка на другой справочник", {"fields": ("fk_column",)}),
+    )
     autocomplete_fields = ["fk_column"]
 
 
