@@ -149,9 +149,16 @@ def catalog_detail(request, code: str):
             return []
         return [str(v).strip() for v in str(value).split(",") if str(v).strip()]
 
-    def cell_display(value):
+    def _fmt_date_iso(v):
+        if isinstance(v, str) and len(v) == 10 and v[4] == "-" and v[7] == "-":
+            return f"{v[8:10]}.{v[5:7]}.{v[0:4]}"
+        return v
+
+    def cell_display(value, col=None):
         if isinstance(value, list):
             return ", ".join(str(v) for v in value)
+        if col is not None and col.data_type == CatalogColumn.DataType.DATE and isinstance(value, str):
+            return _fmt_date_iso(value)
         return value
 
     comments_by_row = {}
@@ -176,7 +183,7 @@ def catalog_detail(request, code: str):
                 {
                     "code": col.code,
                     "value": row.data.get(col.code),
-                    "display": cell_display(row.data.get(col.code)),
+                    "display": cell_display(row.data.get(col.code), col),
                     "list_value": list_value(row.data.get(col.code)),
                     "is_key": col.is_key,
                     "data_type": col.data_type,

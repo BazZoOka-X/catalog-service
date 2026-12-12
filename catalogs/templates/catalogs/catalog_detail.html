@@ -104,7 +104,7 @@
             {% else %}
               <input class="form-control form-control-sm d-none cell-input suggest-cell" data-column="{{ cell.code }}" data-type="{{ cell.data_type }}"
                      data-src-opts="{{ cell.suggest_options|join:'|' }}"
-                     value="{{ cell.display|default_if_none:'' }}"
+                     value="{{ cell.value|default_if_none:'' }}"
                      type="{% if cell.data_type == 'int' or cell.data_type == 'decimal' or cell.data_type == 'lat' or cell.data_type == 'lon' %}number{% elif cell.data_type == 'date' %}date{% else %}text{% endif %}"
                      {% if cell.data_type == 'date' %}inputmode=""{% endif %}
                      {% if cell.data_type == 'list' %}placeholder="значения через запятую"{% elif cell.is_ref %}placeholder="начните печатать — подбор из справочника"{% endif %}>
@@ -127,6 +127,7 @@
               {% if row.comments_count %}
                 <button class="btn btn-sm btn-outline-secondary" onclick="showComments('{{ row.id }}')">💬 {{ row.comments_count }}</button>
               {% endif %}
+              <button class="btn btn-sm btn-outline-secondary" onclick="showHistory('{{ row.id }}')">📋 история</button>
               <button class="btn btn-sm btn-outline-danger" onclick="deleteRow('{{ row.id }}')">Удалить</button>
             {% endif %}
           </td>
@@ -169,6 +170,17 @@
   </div>
 </div>
 
+<div class="modal fade" id="history-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">История строки</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="history-body">Загрузка…</div>
+    </div>
+  </div>
+</div>
 <div class="modal fade" id="error-modal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
@@ -476,5 +488,39 @@ document.addEventListener('click', function (e) {
     try { if (typeof e.target.showPicker === 'function') setTimeout(() => { try { e.target.showPicker(); } catch (er) {} }, 80); } catch (er) {}
   }
 });
+
+async function showHistory(rowId) {
+  const body = document.getElementById('history-body');
+  body.innerHTML = 'Загрузка…';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('history-modal')).show();
+  const res = await fetch(`/api/rows/${rowId}/history/`, {headers: {'X-CSRFToken': getCsrf()}});
+  if (!res.ok) { body.innerHTML = 'Ошибка загрузки истории'; return; }
+  const d = await res.json();
+  if (!d.history || !d.history.length) { body.innerHTML = '<p class="text-muted mb-0">Изменений нет</p>'; return; }
+  body.innerHTML = d.history.map(h => {
+    const who = h.who || '—';
+    const when = h.when ? h.when.slice(0, 16).replace('T', ' ') : '—';
+    const snap = (h.changes && typeof h.changes.data_after === 'object' && h.changes.data_after)
+      ? JSON.stringify(h.changes.data_after) : JSON.stringify(h.changes || {});
+    const canRestore = h.changes && typeof h.changes.data_before === 'object' && h.changes.data_before;
+    return '<div class="mb-2 border-bottom pb-2">'
+      + '<div class="small text-muted">' + esc(h.action_display || h.action) + ' · ' + esc(who) + ' · ' + esc(when) + '</div>'
+      + '<div class="small text-secondary">' + esc(snap.slice(0, 140)) + '</div>'
+      + (canRestore ? '<button class="btn btn-sm btn-outline-primary mt-1" onclick="restoreVersion(\'' + rowId + '\',\'' + h.version_id + '\')">вернуть к этой версии</button>' : '<span class="small text-muted">нет полного снимка для восстановления</span>')
+      + '</div>';
+  }).join('');
+}
+
+async function restoreVersion(rowId, versionId) {
+  if (!confirm('Вернуть строку к этой версии? Текущие данные будут заменены.')) return;
+  const res = await fetch(`/api/rows/${rowId}/restore-version/${versionId}/`, {
+    method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+    body: JSON.stringify({comment: 'восстановление версии из UI'}),
+  });
+  if (res.ok) { location.reload(); }
+  else {
+    const t = await res.text().catch(() => ''); showError(t.slice(0, 400) || 'Ошибка восстановления');
+  }
+}
 </script>
 {% endblock %}

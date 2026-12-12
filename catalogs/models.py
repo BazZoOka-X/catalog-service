@@ -184,7 +184,15 @@ class CatalogRow(models.Model):
     deleted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        unique_together = [("catalog", "key_hash")]
+        constraints = [
+            # В пределах активного набора строк справочника бизнес-ключ уникален
+            # (мягко удалённые не мешают — их воскрешает повторный импорт/upsert).
+            models.UniqueConstraint(
+                fields=["catalog", "key_hash"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="uq_catalogrow_catalog_key_active",
+            ),
+        ]
         indexes = [
             models.Index(fields=["catalog", "status"]),
             models.Index(fields=["catalog", "updated_at"]),

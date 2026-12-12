@@ -45,6 +45,18 @@ class AirflowTokenAuth(HttpBearer):
         return None
 
 
+def web_auth(request):
+    """Авторизация: либо Bearer-токен (Airflow), либо сессия браузера (request.user)."""
+    bearer = AirflowTokenAuth()
+    user = bearer.authenticate(request, getattr(request, "auth", None) or "")
+    if user is not None:
+        return user
+    req_user = getattr(request, "user", None)
+    if req_user is not None and req_user.is_authenticated:
+        return req_user
+    raise HttpError(401, "Требуется вход или токен DWH")
+
+
 airflow_auth = AirflowTokenAuth()
 
 
@@ -363,7 +375,7 @@ def patch_row(request, row_id: str, payload: RowPatchIn):
             catalog=catalog,
             object_type="CatalogRow",
             object_id=str(row.id),
-            changes={"before": {column.code: old_value}, "after": {column.code: cleaned}},
+            changes={"data_before": {**row.data, column.code: old_value}, "data_after": dict(new_data), "field": column.code},
             comment=payload.comment,
         )
         if payload.comment:
@@ -406,7 +418,7 @@ def create_row(request, code: str, payload: RowCreateIn):
         AuditLog.objects.create(
             user=request.user, action=AuditLog.Action.CREATE,
             catalog=catalog, object_type="CatalogRow", object_id=str(row.id),
-            changes={"data": result.cleaned}, comment=payload.comment,
+            changes={"data_after": dict(row.data)}, comment=payload.comment,
         )
 
     return RowOutFull(
@@ -432,7 +444,7 @@ def delete_row(request, row_id: str, payload: RowDeleteIn):
         AuditLog.objects.create(
             user=request.user, action=AuditLog.Action.DELETE,
             catalog=row.catalog, object_type="CatalogRow", object_id=str(row.id),
-            changes={}, comment=payload.comment,
+            changes={"data_before": dict(row.data)}, comment=payload.comment,
         )
 
     return {"status": "ok"}
@@ -453,7 +465,75 @@ def restore_row(request, row_id: str, payload: RowDeleteIn):
         AuditLog.objects.create(
             user=request.user, action=AuditLog.Action.UPDATE,
             catalog=row.catalog, object_type="CatalogRow", object_id=str(row.id),
-            changes={"restored": True}, comment=payload.comment,
+            changes={"restored": True, "data_before": dict(row.data)}, comment=payload.comment,
         )
 
     return {"status": "ok"}
+
+
+@api.get("/rows/{row_id}/history/", auth=web_auth, throttle=[UserRateThrottle()])
+def row_history(request, row_id: str):
+    """История изменений строки (лентa для UI и восстановление версий)."""
+    row = CatalogRow.objects.select_related("catalog").filter(pk=row_id).first()
+    if not row:
+        raise HttpError(404, "Строка не найдена")
+    _require_editor(request, row.catalog)
+
+    entries = AuditLog.objects.filter(object_type="CatalogRow", object_id=str(row.id)).select_related("user").order_by("-created_at")
+    history = [
+        {
+            "version_id": str(e.id), "action": e.action, "action_display": e.get_action_display(),
+            "when": e.created_at.isoformat(), "who": e.user.username if e.user else None,
+            "changes": e.changes or {},
+        }
+        for e in entries
+    ]
+    return {"row_id": str(row.id), "catalog": row.catalog.code, "history": history}
+
+
+@api.post("/rows/{row_id}/restore-version/{version_id}/", auth=web_auth, response=RowOutFull, throttle=[UserRateThrottle()])
+def restore_version(request, row_id: str, version_id: str):
+    """Вернуть строку к состоянию из версии (нужен полный снимок data_before в AuditLog)."""
+    row = CatalogRow.objects.select_related("catalog").filter(pk=row_id).first()
+    if not row:
+        raise HttpError(404, "Строка не найдена")
+    _require_editor(request, row.catalog)
+
+    ver = AuditLog.objects.filter(pk=version_id, object_type="CatalogRow", object_id=str(row.id)).first()
+    if not ver:
+        raise HttpError(404, "Версия не найдена")
+    data_before = (ver.changes or {}).get("data_before")
+    if not isinstance(data_before, dict):
+        raise HttpError(400, "В этой версии нет полного снимка данных (создана до включения истории)")
+
+    with transaction.atomic():
+        old_data = dict(row.data)
+        row.data = data_before
+        row.status = _recalc_status(row.catalog, row.data)
+        row.save(update_fields=["data", "status", "updated_at"])
+        AuditLog.objects.create(
+            user=request.user, action=AuditLog.Action.UPDATE,
+            catalog=row.catalog, object_type="CatalogRow", object_id=str(row.id),
+            changes={"restored_from_version": str(ver.id), "data_before": old_data, "data_after": dict(row.data)},
+            comment=f"Восстановлена версия {ver.id} ({ver.get_action_display()})",
+        )
+
+    return RowOutFull(id=str(row.id), status=row.status, status_display=row.get_status_display(), data=row.data, updated_at=row.updated_at)
+
+
+@api.get("/catalogs/{code}/columns/", auth=web_auth, throttle=[AuthRateThrottle()])
+def catalog_columns(request, code: str):
+    """Схема колонок справочника — чтобы фронты/DWH не хардкодили поля."""
+    catalog = Catalog.objects.filter(code=code, status=Catalog.Status.ACTIVE).first()
+    if not catalog:
+        raise HttpError(404, "Справочник не найден")
+    cols = [
+        {
+            "code": c.code, "name": c.name, "data_type": c.data_type,
+            "is_key": c.is_key, "is_required": c.is_required,
+            "fk_catalog": c.fk_column.catalog.code if c.fk_column else None,
+            "fk_column": c.fk_column.code if c.fk_column else None,
+        }
+        for c in catalog.columns.all().order_by("order")
+    ]
+    return {"catalog": catalog.code, "columns": cols}
