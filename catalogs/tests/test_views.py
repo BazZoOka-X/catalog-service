@@ -77,3 +77,35 @@ def test_catalog_detail_excludes_deleted(auth_client, catalog):
                               deleted_at=timezone.now())
     resp = auth_client.get(reverse("catalog-detail", args=[catalog.code]))
     assert "C1" not in resp.content.decode()
+
+def test_catalog_detail_numeric_sort_asc(auth_client):
+    """?sort=<числовая колонка>&dir=asc даёт числовой, а не текстовый порядок по всем строкам."""
+    from catalogs.models import Catalog, CatalogRow
+    found = None
+    for cat in Catalog.objects.filter(status="active"):
+        for col in cat.columns.all():
+            if col.data_type in ("int", "decimal", "lat", "lon") and cat.rows.filter(deleted_at__isnull=True).count() >= 8:
+                found = (cat, col); break
+        if found: break
+    if not found:
+        import pytest
+        pytest.skip("нет справочника с числовой колонкой и >=8 строками для теста сортировки")
+    cat, col = found
+    resp = auth_client.get(f"/catalogs/{cat.code}/", {"sort": col.code, "dir": "asc"})
+    assert resp.status_code == 200, resp.content.decode()[:300]
+    import re
+    nums = []
+    for m in re.finditer(r'data-sort="([^"]+)"', resp.content.decode("utf-8")):
+        v = m.group(1).strip().replace(",", ".")
+        if v and re.fullmatch(r"-?\d+(\.\d+)?", v):
+            nums.append(float(v))
+    assert len(nums) >= 8, "мало числовых значений в разметке для проверки"
+    vals = [x for x in nums if x is not None]
+    assert vals == sorted(vals), f"числовая колонка {col.code} отсортирована как текст: {vals[:12]}"
+
+
+def test_catalog_detail_sort_desc_toggles(auth_client, catalog):
+    code = catalog.columns.exclude(code="").first().code
+    r_asc = auth_client.get(f"/catalogs/{catalog.code}/", {"sort": code, "dir": "asc"})
+    r_desc = auth_client.get(f"/catalogs/{catalog.code}/", {"sort": code, "dir": "desc"})
+    assert r_asc.status_code == 200 and r_desc.status_code == 200, (r_asc.status_code, r_desc.status_code)

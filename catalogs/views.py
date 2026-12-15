@@ -6,7 +6,9 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, F, IntegerField, Q, When
+from django.db.models import Case, Count, F, FloatField, IntegerField, Q, When
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Cast
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -90,7 +92,13 @@ def catalog_detail(request, code: str):
     sort_dir = request.GET.get("dir", "asc").strip()
     allowed_sorts = {col.code for col in columns} | {"updated_at"}
     if sort_code in allowed_sorts:
-        key = F("updated_at") if sort_code == "updated_at" else F(f"data__{sort_code}")
+        if sort_code == "updated_at":
+            key = F("updated_at")
+        elif sort_code in {col.code for col in columns if col.data_type in ("int", "decimal", "lat", "lon")}:
+            # JSONB-значения сортируются как текст json_extract → числовые колонки кастуем в число.
+            key = Cast(KeyTextTransform(sort_code, "data"), output_field=FloatField())
+        else:
+            key = F(f"data__{sort_code}")
         if sort_dir == "desc":
             key_order = key.desc(nulls_last=True)
         else:
