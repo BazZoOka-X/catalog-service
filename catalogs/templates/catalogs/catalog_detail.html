@@ -83,8 +83,10 @@
         <th>#</th>
         <th>Статус</th>
         {% for col in columns %}
-          <th>
+          <th class="sortable text-nowrap" data-col-code="{{ col.code }}" data-col-type="{{ col.data_type }}"
+            onclick="sortTable('{{ col.code }}', '{{ col.data_type }}')" title="Клик — сортировать">
             <span class="fw-semibold">{{ col.name }}{% if col.is_key %} <span class="text-danger">*</span>{% endif %}</span>
+            <span class="sort-ind ms-1 text-primary"></span>
             {% if col.help_text %}
               <span class="badge text-bg-secondary align-middle ms-1" role="button"
                     data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ col.help_text }}"
@@ -92,7 +94,7 @@
             {% endif %}
           </th>
         {% endfor %}
-        <th>Обновлено</th>
+        <th class="sortable text-nowrap" onclick="sortTable('updated_at','string')" title="Клик — сортировать">Обновлено<span class="sort-ind ms-1 text-primary"></span></th>
         {% if can_edit %}<th class="text-end">Действия</th>{% endif %}
       </tr>
     </thead>
@@ -102,7 +104,7 @@
         <td class="text-muted">{{ forloop.counter0|add:page.start_index }}</td>
         <td><span class="badge" data-status-badge>{{ row.status }}</span></td>
         {% for cell in row.values %}
-        <td data-column="{{ cell.code }}" data-type="{{ cell.data_type }}">
+        <td data-column="{{ cell.code }}" data-type="{{ cell.data_type }}" data-sort="{{ cell.value|default_if_none:'' }}">
           {% if can_edit and not show_deleted and not cell.is_key %}
             <span class="cell-value" data-column="{{ cell.code }}">{{ cell.display|default_if_none:"" }}</span>
             {% if cell.data_type == "bool" %}
@@ -532,5 +534,42 @@ async function restoreVersion(rowId, versionId) {
 
 // Подсказки колонок (tooltip по ?-баджу в заголовке)
 document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => bootstrap.Tooltip.getOrCreateInstance(el));
+
+// Сортировка строк таблицы по колонке (кликом по заголовку; asc/desc чередование)
+const sortDirs = new Map();
+function cellSortKey(tr, code) {
+  const td = tr.querySelector(`td[data-column="${code}"]`);
+  return td ? (td.dataset.sort || '').toString() : '';
+}
+function sortTable(code, type) {
+  const tb = document.querySelector('table.table tbody');
+  if (!tb) return;
+  const dir = sortDirs.get(code) === 'asc' ? 'desc' : 'asc';
+  sortDirs.set(code, dir);
+  document.querySelectorAll('.sort-ind').forEach(i => i.textContent = '');
+  const th = document.querySelector(`th[data-col-code="${code}"]`) || document.querySelector('th:has(.sort-ind)');
+  const ind = th ? th.querySelector('.sort-ind') : null;
+  if (ind) ind.textContent = dir === 'asc' ? '▲' : '▼';
+
+  const rows = Array.from(tb.querySelectorAll('tr[data-row-id]'));
+  rows.sort((a, b) => {
+    const ka = cellSortKey(a, code), kb = cellSortKey(b, code);
+    const empty = (v) => v.trim() === '' || v === 'None';
+    if (empty(ka) && empty(kb)) return 0;
+    if (empty(ka)) return 1;
+    if (empty(kb)) return -1;
+    let cmp = 0;
+    if (type === 'number' || type === 'int' || type === 'decimal' || type === 'lat' || type === 'lon') {
+      const na = parseFloat(ka.replace(',', '.').replace(/\s/g, '')), nb = parseFloat(kb.replace(',', '.').replace(/\s/g, ''));
+      cmp = (isNaN(na) ? ka : na) < (isNaN(nb) ? kb : nb) ? -1 : ((isNaN(na) ? ka : na) > (isNaN(nb) ? kb : nb) ? 1 : 0);
+    } else if (type === 'date') {
+      cmp = ka < kb ? -1 : (ka > kb ? 1 : 0);
+    } else {
+      cmp = ka.localeCompare(kb, 'ru', { numeric: true, sensitivity: 'base' });
+    }
+    return dir === 'asc' ? cmp : -cmp;
+  });
+  rows.forEach(r => tb.appendChild(r));
+}
 </script>
 {% endblock %}
