@@ -21,6 +21,7 @@
       --vf-muted: #8a7f6e;
       --vf-accent: #e8a35a;
       --vf-nav-bg: #3a3328;
+      --vf-nav-fg: #f4ece6;       /* светлый текст на тёмной шапке (день) */
       --vf-row-hover: #efe7da;
       --bs-primary: #f05014;
       --bs-primary-rgb: 240, 80, 20;
@@ -41,6 +42,7 @@
       --vf-muted: #b9ad9a;
       --vf-accent: #e8a35a;
       --vf-nav-bg: #261f17;
+      --vf-nav-fg: #efe8dc;       /* светлый текст на тёмной шапке (ночь) */
       --vf-row-hover: #342a1f;
       --bs-primary: #ff7a3d;
       --bs-primary-rgb: 255, 122, 61;
@@ -67,9 +69,11 @@
       padding-top: .7rem;
       padding-bottom: .7rem;
     }
-    .vf-nav .navbar-brand { font-weight: 800; letter-spacing: .3px; color: var(--vf-ink); }
+    .vf-nav .navbar-brand { font-weight: 800; letter-spacing: .3px; color: var(--vf-nav-fg); }
     .vf-nav .navbar-brand span { color: var(--vf-orange); }
-    .vf-nav .nav-user { color: var(--vf-ink); font-weight: 600; }
+    .vf-nav .nav-user { color: var(--vf-nav-fg); font-weight: 600; }
+    .vf-nav .btn-outline-light { color: var(--vf-nav-fg); border-color: var(--vf-nav-fg); }
+    .vf-nav .btn-outline-light:hover { background: var(--vf-orange); border-color: var(--vf-orange); color: #fff; }
 
     .card, .modal-content, .dropdown-menu, .vf-suggest { background: var(--vf-surface-2); border-color: var(--vf-border); color: var(--vf-ink); }
     .modal-header, .dropdown-divider { border-color: var(--vf-border); }
