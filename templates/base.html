@@ -195,19 +195,20 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
     (function () {
-      var saved = localStorage.getItem('vf_theme');
-      if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
-      var btn = document.getElementById('vf-theme-toggle');
+      function readTheme() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+      function setBtn(t) { var b = document.getElementById('vf-theme-toggle'); if (b) b.textContent = t === 'dark' ? '☀ день' : '🌙 ночь'; }
       function applyTheme(t) {
         document.documentElement.setAttribute('data-theme', t);
         try { localStorage.setItem('vf_theme', t); } catch (e) {}
         document.cookie = 'vf_theme=' + t + ';path=/;max-age=31536000;samesite=lax';
-        if (btn) btn.textContent = t === 'dark' ? '☀ день' : '🌙 ночь';
+        setBtn(t);
       }
-      var cur = document.documentElement.getAttribute('data-theme');
+      var saved = localStorage.getItem('vf_theme');
+      if (saved === 'light' || saved === 'dark') { document.documentElement.setAttribute('data-theme', saved); setBtn(saved); }
+      var btn = document.getElementById('vf-theme-toggle');
       if (btn) {
-        btn.textContent = cur === 'dark' ? '☀ день' : '🌙 ночь';
-        btn.addEventListener('click', function () { applyTheme(cur === 'dark' ? 'light' : 'dark'); });
+        setBtn(readTheme());
+        btn.addEventListener('click', function () { applyTheme(readTheme() === 'dark' ? 'light' : 'dark'); });
       }
     })();
   </script>
