@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, IntegerField, Q, When
+from django.db.models import Case, Count, F, IntegerField, Q, When
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -81,7 +81,23 @@ def catalog_detail(request, code: str):
             default=1,
             output_field=IntegerField(),
         )
-    ).order_by("_incomplete_first", "-updated_at")
+    )
+
+    # Сортировка по всему набору на сервере: ?sort=<code_колонки>&dir=asc|desc
+    # (теряется лишь «пустые вниз» для SQLite — там БД локально кладёт NULL как надо;
+    # на PostgreSQL nulls_last явный).
+    sort_code = request.GET.get("sort", "").strip()
+    sort_dir = request.GET.get("dir", "asc").strip()
+    allowed_sorts = {col.code for col in columns} | {"updated_at"}
+    if sort_code in allowed_sorts:
+        key = F("updated_at") if sort_code == "updated_at" else F(f"data__{sort_code}")
+        if sort_dir == "desc":
+            key_order = key.desc(nulls_last=True)
+        else:
+            key_order = key.asc(nulls_last=True)
+        qs = qs.order_by("_incomplete_first", key_order)
+    else:
+        qs = qs.order_by("_incomplete_first", "-updated_at")
 
     paginator = Paginator(qs, 50)
     page = paginator.get_page(request.GET.get("page", 1))
@@ -219,6 +235,8 @@ def catalog_detail(request, code: str):
         "show_deleted": show_deleted,
         "comments_by_row": comments_by_row,
         "query_string": query_string,
+        "sort_key": sort_code if sort_code in allowed_sorts else "",
+        "sort_dir": sort_dir if sort_code in allowed_sorts else "",
     }
     return render(request, "catalogs/catalog_detail.html", context)
 
