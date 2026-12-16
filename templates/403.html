@@ -1,0 +1,26 @@
+{% load static %}{% extends "base.html" %}
+{% block title %}Недостаточно прав — Catalog Service{% endblock %}
+{% block content %}
+<div class="card card-body mx-auto my-4" style="max-width: 640px;">
+  <h2 class="mb-2">Недостаточно прав</h2>
+  <p class="lead">
+    {% if user.is_authenticated %}Вы вошли как <strong>{{ user.username }}</strong>{% if user.first_name %} ({{ user.first_name }}{% if user.last_name %} {{ user.last_name|first }}.{% endif %}){% endif %}.
+    {% else %}Вы не вошли в систему.{% endif %}
+  </p>
+
+  {% if request.path == "/catalogs/" or request.path|slice:":11" == "/catalogs/" or request.path == "/catalogs" %}
+    <p>Импорт Excel (и любое редактирование строк/ячеек в справочнике) доступен только
+      <strong>редакторам этого справочника</strong> и администраторам:</p>
+    <ul>
+      <li>если вы должны редактировать набор — попросите администратора добавить вашу учётную запись
+        в «Редакторы» на странице справочника в <a href="{% url 'admin:index' %}">админке</a>;</li>
+      <li>администраторы и staff видят и редактируют всё;</li>
+      <li>окно блокировки (с … до …) редактору временно запрещает запись — возвращайтесь вне окна;</li>
+    </ul>
+    <a class="btn btn-primary mt-2" href="{% url 'catalog-list' %}">← К списку справочников</a>
+  {% else %}
+    <p>У вас нет прав для просмотра этой страницы. Обратитесь к администратору.</p>
+    <a class="btn btn-primary mt-2" href="{% url 'catalog-list' %}">← На главную</a>
+  {% endif %}
+</div>
+{% endblock %}
