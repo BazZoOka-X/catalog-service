@@ -8,7 +8,7 @@
     {% else %}Вы не вошли в систему.{% endif %}
   </p>
 
-  {% if request.path == "/catalogs/" or request.path|slice:":11" == "/catalogs/" or request.path == "/catalogs" %}
+  {% if request.path == "/catalogs/" or request.path|slice:":10" == "/catalogs/" %}
     <p>Импорт Excel (и любое редактирование строк/ячеек в справочнике) доступен только
       <strong>редакторам этого справочника</strong> и администраторам:</p>
     <ul>
