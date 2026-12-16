@@ -29,6 +29,14 @@
       --bs-link-color-rgb: 240, 80, 20;
       --bs-link-hover-color: #c23a12;
       --bs-link-hover-color-rgb: 194, 58, 18;
+      --bs-body-color: var(--vf-ink);
+      --bs-body-color-rgb: 58, 51, 40;
+      --bs-body-bg: var(--vf-surface);
+      --bs-body-bg-rgb: 247, 244, 239;
+      --bs-secondary-color: var(--vf-muted);
+      --bs-secondary-color-rgb: 138, 127, 110;
+      --bs-secondary-text-emphasis: var(--vf-muted);
+      --bs-border-color: var(--vf-border);
     }
 
     [data-theme="dark"] {
@@ -50,6 +58,14 @@
       --bs-link-color-rgb: 255, 122, 61;
       --bs-link-hover-color: #ff9a6d;
       --bs-link-hover-color-rgb: 255, 154, 109;
+      --bs-body-color: var(--vf-ink);
+      --bs-body-color-rgb: 239, 232, 220;
+      --bs-body-bg: var(--vf-surface);
+      --bs-body-bg-rgb: 29, 23, 17;
+      --bs-secondary-color: var(--vf-muted);
+      --bs-secondary-color-rgb: 185, 173, 154;
+      --bs-secondary-text-emphasis: var(--vf-muted);
+      --bs-border-color: var(--vf-border);
       color-scheme: dark;
     }
 
@@ -110,6 +126,13 @@
       --bs-btn-active-border-color: var(--vf-orange-dark);
       --bs-btn-active-color: #fff;
     }
+    .form-control, .form-select, input[type="date"], input[type="text"], input[type="number"],
+    input[type="email"], input[type="search"], textarea, select {
+      color: var(--vf-ink);
+      background-color: var(--vf-surface-2);
+      border-color: var(--vf-border);
+    }
+    .form-control:focus, .form-select:focus, input[type="date"]:focus { box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--vf-orange) 45%, transparent); border-color: var(--vf-orange); }
 
     .vf-suggest {
       position: absolute; z-index: 9000; background: var(--vf-surface-2); border: 1px solid var(--vf-border);
@@ -123,10 +146,10 @@
     h1 { letter-spacing: -.5px; }
     .vf-page-title { border-left: 4px solid var(--vf-orange); padding-left: .7rem; }
 
-    .table { --bs-table-bg: #fff; vertical-align: middle; }
+    .table { --bs-table-color: var(--vf-ink); --bs-table-bg: var(--vf-surface-2); --bs-table-border-color: var(--vf-border); --bs-table-hover-bg: var(--vf-row-hover); vertical-align: middle; }
     .table thead th {
       background: var(--vf-ink);
-      color: #fff;
+      color: var(--vf-surface-2);
       border: 0;
       font-weight: 700;
       text-transform: uppercase;
@@ -146,13 +169,13 @@
     a { text-decoration: none; }
     a:hover { text-decoration: underline; }
 
-    .vf-footer {
-      background: var(--vf-ink);
-      color: #cfcfcf;
+        .vf-footer {
+      background: var(--vf-nav-bg);
+      color: var(--vf-nav-fg);
       font-size: .85rem;
       border-top: 3px solid var(--vf-orange);
     }
-    .vf-footer strong { color: #fff; }
+    .vf-footer strong { color: var(--vf-nav-fg); }
     .vf-footer .vf-mark { color: var(--vf-orange); font-weight: 700; }
 
     .badge-unfilled { background-color: #E29B6A; color: #fff; }
