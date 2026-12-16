@@ -174,7 +174,9 @@
         <a class="btn btn-outline-light btn-sm me-2" href="{% url 'catalog-help' %}">Помощь</a>
         <button type="button" id="vf-theme-toggle" class="btn btn-outline-light btn-sm me-2" title="День / ночь">🌙 ночь</button>
         {% if user.is_authenticated %}
-          <span class="nav-user me-3">{{ user.username }}</span>
+          <span class="nav-user me-3">
+            {% if user.first_name %}{{ user.first_name }}{% if user.last_name %} {{ user.last_name|first }}.{% endif %}{% else %}{{ user.username }}{% endif %}
+          </span>
           {% if user.is_staff %}
             <a class="btn btn-outline-light btn-sm me-2" href="{% url 'admin:index' %}">Админка</a>
           {% endif %}
